@@ -133,6 +133,7 @@ jobs:
       - name: Publish as a GitHub Release (easy download)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release create "build-${GITHUB_RUN_NUMBER}" SmartManager-Loyalty-Package.zip --target "$GITHUB_SHA" --prerelease \
+          cp SmartManager-Loyalty-Package/SmartManagerLoyalty.apk SmartManagerLoyalty.apk
+          gh release create "build-${GITHUB_RUN_NUMBER}" SmartManagerLoyalty.apk SmartManager-Loyalty-Package.zip --target "$GITHUB_SHA" --prerelease \
             --title "SmartManager Loyalty package (build ${GITHUB_RUN_NUMBER})" \
             --notes "App APK + License Manager + docs. Read START_HERE.txt inside the zip. $(cat SmartManager-Loyalty-Package/BUILD_INFO.txt | tr '\n' ' ')"
