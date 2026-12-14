@@ -97,3 +97,18 @@ test('every loyalty tool has a unique name and a valid JSON-schema shape; profil
   for (const t of LOYALTY_TOOLS) { assert.equal(t.parameters.type, 'object'); assert.ok(t.description.length > 20); for (const r of t.parameters.required) assert.ok(r in t.parameters.properties); }
   assert.ok(ASSISTANT_PROFILES['smartmanager.loyalty'] && ASSISTANT_PROFILES['smartmanager.installments']);
 });
+
+test('CORS: the app WebView origins may call /v1 (incl. preflight); other origins and /admin get nothing', async () => {
+  const w = await world();
+  const pre = await w.req('OPTIONS', '/v1/installations/register', { headers: { origin: 'https://localhost', 'access-control-request-method': 'POST' } });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get('access-control-allow-origin'), 'https://localhost');
+  assert.match(pre.headers.get('access-control-allow-headers'), /authorization/);
+  const ok = await reg(w, LOY, 'loyinst-0007', 'devkey-loy-0007-abc');
+  assert.equal(ok.headers.get('access-control-allow-origin'), null, 'no Origin header sent -> no CORS headers needed');
+  const withOrigin = await w.req('GET', '/v1/plans', { headers: { origin: 'capacitor://localhost' } });
+  assert.equal(withOrigin.headers.get('access-control-allow-origin'), 'capacitor://localhost');
+  assert.equal((await w.req('OPTIONS', '/v1/plans', { headers: { origin: 'https://evil.example' } })).status, 403);
+  assert.equal((await w.req('GET', '/v1/plans', { headers: { origin: 'https://evil.example' } })).headers.get('access-control-allow-origin'), null);
+  assert.equal((await w.req('GET', '/admin/api/config', { admin: true, headers: { origin: 'https://localhost' } })).headers.get('access-control-allow-origin'), null);
+});

@@ -19,10 +19,24 @@ function loadTrustedKeys(): unknown[] {
   return keys;
 }
 
+/**
+ * Account / trial / payments backend. Compiled in at build time:
+ *   SMLOYALTY_ACTIVATION_URL  overrides app/access.config.json (set it to an empty string to build WITHOUT the backend: offline license only)
+ *   SMLOYALTY_ACTIVATION_PUBLIC_KEY_FILE  overrides app/activation-public-key.pem (PUBLIC key that verifies signed entitlements)
+ */
+function loadAccessConfig() {
+  const cfg = JSON.parse(readFileSync(resolve(__dirname, "access.config.json"), "utf8")) as { activationUrl: string; productId: string };
+  const url = process.env.SMLOYALTY_ACTIVATION_URL ?? cfg.activationUrl;
+  const pemFile = process.env.SMLOYALTY_ACTIVATION_PUBLIC_KEY_FILE ?? resolve(__dirname, "activation-public-key.pem");
+  const pem = existsSync(pemFile) ? readFileSync(pemFile, "utf8") : "";
+  if (/PRIVATE/.test(pem)) throw new Error(`Refusing to embed ${pemFile}: it contains a PRIVATE key`);
+  return { activationUrl: url, productId: process.env.SMLOYALTY_PRODUCT_ID ?? cfg.productId, publicKeyPems: pem ? [pem] : [] };
+}
+
 export default defineConfig({
   plugins: [react()],
   base: "./",
-  define: { __TRUSTED_KEYS__: JSON.stringify(loadTrustedKeys()), __APP_VERSION__: JSON.stringify("1.0.1") },
+  define: { __TRUSTED_KEYS__: JSON.stringify(loadTrustedKeys()), __APP_VERSION__: JSON.stringify("1.1.0"), __ACCESS_CONFIG__: JSON.stringify(loadAccessConfig()) },
   build: { target: "es2020", sourcemap: false, chunkSizeWarningLimit: 1200 },
   server: { host: true },
   test: { include: ["src/tests/**/*.test.ts"], environment: "node", testTimeout: 30000 },

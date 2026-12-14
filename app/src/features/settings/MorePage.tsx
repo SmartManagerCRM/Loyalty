@@ -1,10 +1,10 @@
-import { BarChart3, DatabaseBackup, FileText, KeyRound, ListChecks, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { UserRound, BarChart3, DatabaseBackup, FileText, KeyRound, ListChecks, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useApp } from "../../app/AppContext";
 import { Page } from "../../components/Page";
 import { Badge, ListRow } from "../../components/ui";
 
 export function MorePage() {
-  const { t, licenseStatus, settings } = useApp();
+  const { t, licenseStatus, settings, access, accessState } = useApp();
   const items = [
     { to: "/reports", icon: BarChart3, label: t("more.reports"), sub: t("more.reportsSub") },
     { to: "/actions/followups", icon: ListChecks, label: t("followup.title"), sub: t("more.followupsSub") },
@@ -13,6 +13,7 @@ export function MorePage() {
     { to: "/settings/rules", icon: SlidersHorizontal, label: t("more.rules"), sub: t("more.rulesSub") },
     { to: "/settings/templates", icon: FileText, label: t("more.templates"), sub: t("more.templatesSub") },
     { to: "/settings", icon: Settings2, label: t("more.settings"), sub: t("more.settingsSub") },
+    ...(access ? [{ to: "/settings/account", icon: UserRound, label: t("acc.title"), sub: accessState ? t(`acc.state.${accessState.decision.state}`) : "" }] : []),
     { to: "/settings/license", icon: KeyRound, label: t("more.license"), sub: t(`license.status.${licenseStatus.kind}`) },
     { to: "/settings/privacy", icon: ShieldCheck, label: t("more.privacy"), sub: t("more.privacySub") },
   ];

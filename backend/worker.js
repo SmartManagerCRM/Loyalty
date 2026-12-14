@@ -701,7 +701,29 @@ async function readJson(request) {
   try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' ? v : {}; } catch { throw new HttpError('bad_json'); }
 }
 
+// ------------------------------------------------------------------ CORS (the Capacitor WebView origin is https://localhost / capacitor://localhost)
+const DEFAULT_CORS = ['https://localhost', 'capacitor://localhost', 'http://localhost', 'ionic://localhost'];
+function corsHeaders(request, env) {
+  const origin = request.headers.get('origin');
+  if (!origin) return null;
+  const allowed = String(env.CORS_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!(allowed.length ? allowed : DEFAULT_CORS).includes(origin)) return null;
+  return { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '86400', vary: 'Origin' };
+}
+
+/** Public API (/v1/*) only: the admin page and API never get CORS headers. */
 export async function handleRequest(request, env, deps = {}) {
+  const path = new URL(request.url).pathname;
+  const cors = path.startsWith('/v1/') ? corsHeaders(request, env) : null;
+  if (request.method === 'OPTIONS' && path.startsWith('/v1/')) return new Response(null, { status: cors ? 204 : 403, headers: cors || {} });
+  const res = await route(request, env, deps);
+  if (!cors) return res;
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+  return out;
+}
+
+async function route(request, env, deps = {}) {
   const now = deps.now ?? Date.now();
   const fetchFn = deps.fetch ?? fetch;
   const store = deps.store ?? new Store(env.DB);

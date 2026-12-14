@@ -3,12 +3,17 @@ import type { Db } from "../database/db";
 import { migrate } from "../database/migrations";
 import { createServices, Services } from "../repositories";
 import { LicenseManager } from "../services/licensing";
+import { createAccess } from "../services/accessConfig";
+import type { AccessRuntime } from "../services/accessRuntime";
+import { DomainError } from "../database/db";
 import { createSecureKV } from "../services/secureStorage";
 import type { SettingsMap } from "../domain/settings";
 
 export interface Booted {
   svc: Services;
   license: LicenseManager;
+  /** null when no backend is configured (offline license only) */
+  access: AccessRuntime | null;
   settings: SettingsMap;
   platform: "android" | "ios" | "web";
 }
@@ -31,7 +36,15 @@ export async function boot(): Promise<Booted> {
   const platform = Capacitor.getPlatform() as Booted["platform"];
   const license = new LicenseManager(db, kv, __TRUSTED_KEYS__, { appVersion: __APP_VERSION__, platform });
   await license.init();
-  const svc = await createServices(db, { assertWritable: () => license.assertWritable() });
+  const access = await createAccess(kv, __APP_VERSION__, platform);
+  await access?.start();
+  // Writes are allowed by EITHER the offline license OR a granted trial/paid entitlement. Reading, exporting and backing up never need either.
+  const svc = await createServices(db, {
+    assertWritable: () => {
+      if (license.canWrite() || access?.state.decision.granted) return;
+      throw new DomainError("license_restricted", `License is ${license.status.kind}`);
+    },
+  });
   const settings = await svc.settings.all();
-  return { svc, license, settings, platform };
+  return { svc, license, access, settings, platform };
 }

@@ -8,7 +8,7 @@ import { LogoFull } from "../../components/Logo";
 import { DomainError } from "../../database/db";
 import type { Language } from "../../domain/settings";
 
-export function ActivationScreen() {
+export function ActivationScreen({ onBack }: { onBack?: () => void } = {}) {
   const { license, licenseStatus, settings, svc, reloadSettings, t, toast, fail } = useApp();
   const [ref, setRef] = useState("");
   const [paste, setPaste] = useState("");
@@ -53,6 +53,7 @@ export function ActivationScreen() {
             </div>
           </div>
 
+          {onBack ? <Button variant="soft" sm onClick={onBack}>← {t("acc.back")}</Button> : null}
           <LogoFull />
           <div className="hero">
             <h2 style={{ fontSize: "1.4rem" }}>{t("activation.title")}</h2>

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode, DependencyList } from "react";
 import type { Services } from "../repositories";
 import type { LicenseManager, LicenseStatus } from "../services/licensing";
+import type { AccessRuntime, AccessUi } from "../services/accessRuntime";
 import type { SettingsMap } from "../domain/settings";
 import { formatInstant, formatNumber, formatYmd, TFn, translate, LANGUAGES } from "../i18n";
 import { formatMoney, CurrencyConfig } from "../domain/money";
@@ -13,6 +14,9 @@ export interface AppValue {
   svc: Services;
   license: LicenseManager;
   licenseStatus: LicenseStatus;
+  /** Account / trial / paid access; null when the build has no backend configured */
+  access: AccessRuntime | null;
+  accessState: AccessUi | null;
   canWrite: boolean;
   settings: SettingsMap;
   reloadSettings(): Promise<void>;
@@ -37,22 +41,24 @@ export const useApp = (): AppValue => {
   return v;
 };
 
-export function AppProvider({ svc, license, initialSettings, platform, children }: { svc: Services; license: LicenseManager; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
+export function AppProvider({ svc, license, access, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
   const [settings, setSettings] = useState(initialSettings);
   const [licenseStatus, setLicenseStatus] = useState(license.status);
+  const [accessState, setAccessState] = useState<AccessUi | null>(access?.state ?? null);
   const [version, setVersion] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastId = useRef(0);
 
   useEffect(() => license.subscribe(setLicenseStatus), [license]);
+  useEffect(() => (access ? access.subscribe(setAccessState) : undefined), [access]);
   // keep the license clock fresh while the app is open or resumed
   useEffect(() => {
-    const tick = () => void license.touch();
+    const tick = () => { void license.touch(); void access?.onResume(); };
     const id = setInterval(tick, 5 * 60_000);
     const vis = () => document.visibilityState === "visible" && tick();
     document.addEventListener("visibilitychange", vis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", vis); };
-  }, [license]);
+  }, [license, access]);
 
   const lang = settings.locale.language;
   useEffect(() => {
@@ -77,7 +83,7 @@ export function AppProvider({ svc, license, initialSettings, platform, children 
   const value = useMemo<AppValue>(() => {
     const cur: CurrencyConfig = settings.currency;
     return {
-      svc, license, licenseStatus, canWrite: licenseStatus.kind === "active", settings, reloadSettings, version, bump, t, lang,
+      svc, license, licenseStatus, access, accessState, canWrite: licenseStatus.kind === "active" || !!accessState?.decision.granted, settings, reloadSettings, version, bump, t, lang,
       money: (m) => formatMoney(m, cur),
       date: (s, withTime) => (s.length === 10 ? formatYmd(s, settings.locale.dateFormat) : formatInstant(s, settings.locale.dateFormat, withTime)),
       num: formatNumber,
@@ -92,7 +98,7 @@ export function AppProvider({ svc, license, initialSettings, platform, children 
       },
       platform,
     };
-  }, [svc, license, licenseStatus, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform]);
+  }, [svc, license, licenseStatus, access, accessState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

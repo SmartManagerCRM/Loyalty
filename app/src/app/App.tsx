@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Home, Users, Zap, Gift, Menu } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
@@ -24,6 +24,8 @@ import { BackupPage } from "../features/settings/BackupPage";
 import { LicensePage } from "../features/settings/LicensePage";
 import { PrivacyPage } from "../features/settings/PrivacyPage";
 import { ActivationScreen } from "../features/licensing/ActivationScreen";
+import { AccountPage } from "../features/account/AccountPage";
+import { AccessGate } from "../features/account/AccessGate";
 import { SetupWizard } from "../features/setup/SetupWizard";
 
 function LicenseBanner() {
@@ -36,6 +38,24 @@ function LicenseBanner() {
       <Banner tone={tone} action={<LinkButton to="/settings/license" sm variant="soft">{t("license.manage")}</LinkButton>}>
         <strong>{t(`licenseBanner.${s.kind}.title`)}</strong>
         <div className="small">{t(`licenseBanner.${s.kind}.text`, { date: exp ? date(exp, false) : "" })}</div>
+      </Banner>
+    </div>
+  );
+}
+
+function TrialBanner() {
+  const { accessState: s, licenseStatus, t, date } = useApp();
+  if (!s || licenseStatus.kind === "active") return null;
+  const d = s.decision;
+  if (d.reminder === "none" && d.granted) return null;
+  if (!d.granted && d.state === "none") return null;
+  const key = d.granted ? (d.reminder === "one_day" ? "oneDay" : d.reminder === "three_days" ? "threeDays" : d.state) : d.state === "expired" ? "expired" : d.state;
+  const tone = d.granted ? "warn" : "danger";
+  return (
+    <div style={{ padding: "8px 14px 0", maxWidth: 760, margin: "0 auto" }}>
+      <Banner tone={tone} action={<LinkButton to="/settings/account" sm variant="soft">{t("acc.upgrade")}</LinkButton>}>
+        <strong>{t(`acc.banner.${key}.title`)}</strong>
+        <div className="small">{t(`acc.banner.${key}.text`, { date: d.expiresAtMs ? date(new Date(d.expiresAtMs).toISOString(), false) : "", n: d.daysLeft ?? 0 })}</div>
       </Banner>
     </div>
   );
@@ -67,6 +87,7 @@ function Shell() {
   return (
     <div className="app" key={lang}>
       <LicenseBanner />
+      <TrialBanner />
       <Routes>
         <Route path="/today" element={<TodayPage />} />
         <Route path="/customers" element={<CustomersPage />} />
@@ -86,6 +107,7 @@ function Shell() {
         <Route path="/settings/rules" element={<RulesPage />} />
         <Route path="/settings/templates" element={<TemplatesPage />} />
         <Route path="/settings/backup" element={<BackupPage />} />
+        <Route path="/settings/account" element={<AccountPage />} />
         <Route path="/settings/license" element={<LicensePage />} />
         <Route path="/settings/privacy" element={<PrivacyPage />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
@@ -103,13 +125,20 @@ function Shell() {
 }
 
 export function App() {
-  const { licenseStatus, settings } = useApp();
-  const blocked = licenseStatus.kind === "unlicensed" || licenseStatus.kind === "invalid";
-  if (blocked) return <><ActivationScreen /><Toasts /></>;
+  const { licenseStatus, settings, access, accessState } = useApp();
+  const [view, setView] = useState<"gate" | "license" | "readonly">("gate");
+  const licenseBlocked = licenseStatus.kind === "unlicensed" || licenseStatus.kind === "invalid";
+  const granted = !!accessState?.decision.granted;
+  const canWrite = licenseStatus.kind === "active" || granted;
+
+  // Offline license is always the first priority; the account/trial gate only exists when a backend is configured.
+  if (licenseBlocked && !granted) {
+    if (!access || !accessState || view === "license") return <><ActivationScreen onBack={access ? () => setView("gate") : undefined} /><Toasts /></>;
+    if (view === "readonly" && settings.setupComplete) return <Shell />;
+    return <><AccessGate onLicense={() => setView("license")} onReadOnly={() => setView("readonly")} canReadOnly={settings.setupComplete} /><Toasts /></>;
+  }
   if (!settings.setupComplete) {
-    return licenseStatus.kind === "active" ? <><SetupWizard /><Toasts /></> : <><ActivationScreen /><Toasts /></>;
+    return canWrite ? <><SetupWizard /><Toasts /></> : <><ActivationScreen /><Toasts /></>;
   }
   return <Shell />;
 }
-
-
