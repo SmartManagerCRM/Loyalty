@@ -25,9 +25,17 @@ FIRST-TIME SETUP (once, before the first customer)
   IMPORTANT: an APK built WITHOUT your public key installs fine but cannot be activated. This package's
   APK is built with whatever key was provided at build time - see BUILD_INFO.txt.
 
+WHAT'S NEW IN 1.1.0 (see docs/)
+  * 7-day free trial, sign-in with an e-mail code, Upgrade page with Dodo Payments (docs/ACCOUNTS_TRIAL_PAYMENTS.md)
+  * Automatic + cloud backup (Drive / Dropbox / OneDrive) (docs/CLOUD_BACKUP.md)
+  * Business AI assistant (docs/ASSISTANT.md)
+  * Signed APK through GitHub (docs/APK_SIGNING.md); SIGNING_STATUS.txt says whether this APK is signed with your key
+  * The shared backend must be updated and configured first: docs/BACKEND_DEPLOY.md
+  The offline license flow above still works and takes priority.
+
 NOTES
-  * The APK in this package is signed with a debug certificate: fine for installing and testing. For
-    Google Play / long-term updates add your own release keystore (docs/BUILD_ANDROID.md).
+  * If SIGNING_STATUS.txt says NOT SIGNED, the APK has a debug certificate: fine for testing, but builds cannot
+    update each other. Add the two secrets in docs/APK_SIGNING.md to get a properly signed APK.
   * iPhone: needs a separate iOS build (docs/BUILD_IOS.md). An APK does not run on iPhone.
   * The license key and register live in the browser you open the License Manager with. Keep the .smlkey
     backup; use "Download register backup" regularly.

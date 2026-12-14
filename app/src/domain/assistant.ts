@@ -39,7 +39,7 @@ export interface AgentResult { messages: ChatMessage[]; reply: string | null; er
  * The loop is bounded (MAX_STEPS) so a confused model cannot loop forever.
  */
 export async function runAgent(api: AssistantTransport, run: ToolRunner, history: ChatMessage[], userText: string, language: string): Promise<AgentResult> {
-  let msgs: ChatMessage[] = [...history, { role: "user", content: userText.slice(0, 2_000) }];
+  const msgs: ChatMessage[] = [...history, { role: "user", content: userText.slice(0, 2_000) }];
   const used: string[] = [];
   for (let step = 0; step < MAX_STEPS; step++) {
     const r = await api.chat(trimHistory(msgs), language);

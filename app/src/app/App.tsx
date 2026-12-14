@@ -30,8 +30,10 @@ import { AssistantButton } from "../features/assistant/AssistantSheet";
 import { SetupWizard } from "../features/setup/SetupWizard";
 
 function LicenseBanner() {
-  const { licenseStatus: s, t, date } = useApp();
+  const { licenseStatus: s, accessState, t, date } = useApp();
   if (s.kind === "active") return null;
+  // A running trial / paid access is shown by TrialBanner instead; the offline-license prompt would be confusing next to it.
+  if (accessState?.decision.granted) return null;
   const exp = s.payload?.expiresAt;
   const tone = s.kind === "expired" ? "danger" : "warn";
   return (

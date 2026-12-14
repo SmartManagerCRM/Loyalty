@@ -34,7 +34,19 @@ function loadAccessConfig() {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      // The CSP only allows network access to the one configured activation backend (never wildcard).
+      name: "csp-connect-src",
+      transformIndexHtml(html: string) {
+        const url = loadAccessConfig().activationUrl;
+        let origin = "";
+        try { origin = url ? new URL(url).origin : ""; } catch { origin = ""; }
+        return html.replace("connect-src 'self' blob: data:", `connect-src 'self' blob: data:${origin ? " " + origin : ""}`);
+      },
+    },
+  ],
   base: "./",
   define: { __TRUSTED_KEYS__: JSON.stringify(loadTrustedKeys()), __APP_VERSION__: JSON.stringify("1.1.0"), __ACCESS_CONFIG__: JSON.stringify(loadAccessConfig()) },
   build: { target: "es2020", sourcemap: false, chunkSizeWarningLimit: 1200 },

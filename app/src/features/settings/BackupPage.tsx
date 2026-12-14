@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { DatabaseBackup, FileUp, Lock, Share2 } from "lucide-react";
+import { Cloud, CloudOff, DatabaseBackup, FileUp, KeyRound, Lock, Share2 } from "lucide-react";
 import { useApp } from "../../app/AppContext";
 import { Page } from "../../components/Page";
 import { Banner, Button, Card, Check, ConfirmSheet, TextField } from "../../components/ui";
-import { pickTextFile, saveAndShare } from "../../services/files";
+import { copyText, pickTextFile, saveAndShare } from "../../services/files";
 import type { BackupFile, BackupInspection } from "../../repositories/backup";
 import { localDate, dayDiff } from "../../domain/dates";
 
 export function BackupPage() {
-  const { svc, settings, t, date, num, bump, toast, fail, reloadSettings } = useApp();
+  const { svc, settings, t, date, num, bump, toast, fail, reloadSettings, backups, backupState: bs } = useApp();
+  const [keyShown, setKeyShown] = useState<string | null>(null);
   const [encrypt, setEncrypt] = useState(true);
   const [pass, setPass] = useState("");
   const [pass2, setPass2] = useState("");
@@ -57,6 +58,26 @@ export function BackupPage() {
     } catch (e) { fail(e); setConfirm(null); } finally { setBusy(false); }
   };
 
+  const connect = async () => {
+    setBusy(true);
+    try {
+      const key = await backups.recoveryKey();
+      if (!bs.recoveryKeyAcknowledged) { setKeyShown(key); setBusy(false); return; }
+      const r = await backups.connectCloud();
+      if (r === "connected") toast(t("backup.cloud.connected")); else if (r === "failed") toast(t("backup.cloud.failed"), true);
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const showKey = async () => setKeyShown(await backups.recoveryKey());
+  const sendCopy = async () => {
+    setBusy(true);
+    try {
+      const out = await svc.backup.export(await backups.recoveryKey());
+      await saveAndShare(out.filename, out.text, "application/json");
+      await reloadSettings();
+      if (!bs.recoveryKeyAcknowledged) setKeyShown(await backups.recoveryKey());
+      else toast(t("backup.created"));
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
   const b = inspection?.backup;
   return (
     <Page title={t("more.backup")} back>
@@ -65,6 +86,44 @@ export function BackupPage() {
           {last ? t("backup.last", { date: date(last, true) }) : t("backup.never")}
         </Banner>
         <Banner>{t("backup.responsibility")}</Banner>
+
+        <Card><div className="stack">
+          <h3><Cloud size={18} style={{ verticalAlign: "-3px" }} /> {t("backup.auto.title")}</h3>
+          <p className="muted small">{t("backup.auto.text")}</p>
+          <Check label={t("backup.auto.toggle")} checked={bs.autoEnabled} onChange={(v) => void backups.setAuto(v)} />
+          <div className="kv"><span className="muted">{t("backup.auto.last")}</span><strong>{bs.lastOkAt ? date(bs.lastOkAt, true) : t("backup.auto.never")}</strong></div>
+          {backups.cloudSupported ? (
+            bs.cloud ? (
+              <div className="stack">
+                <div className="row"><Cloud size={16} color="var(--brand)" /><span>{t("backup.cloud.connectedTo", { name: bs.cloud.name })}</span></div>
+                <div className="row wrap">
+                  <Button busy={bs.running} onClick={() => void backups.runBackup("manual").then((r) => toast(r.cloud === false ? t("backup.cloud.failed") : t("backup.created"), r.cloud === false))}>{t("backup.auto.now")}</Button>
+                  <Button variant="soft" onClick={() => void backups.disconnectCloud()}><CloudOff size={16} /> {t("backup.cloud.disconnect")}</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="stack">
+                <Button variant="primary" busy={busy} onClick={() => void connect()}><Cloud size={16} /> {t("backup.cloud.connect")}</Button>
+                <p className="hint">{t("backup.cloud.hint")}</p>
+              </div>
+            )
+          ) : <p className="hint">{t("backup.cloud.iosHint")}</p>}
+          <Button busy={busy} onClick={() => void sendCopy()}><Share2 size={16} /> {t("backup.cloud.send")}</Button>
+          <Button variant="soft" onClick={() => void showKey()}><KeyRound size={16} /> {t("backup.key.show")}</Button>
+          {bs.history.length ? (
+            <details>
+              <summary className="small">{t("backup.history")}</summary>
+              <div className="stack" style={{ marginTop: 8 }}>
+                {bs.history.slice(0, 10).map((h, i) => (
+                  <div key={i} className="small row between">
+                    <span>{date(h.at, true)} · {h.kind === "cloud" ? t("backup.history.cloud") : t("backup.history.phone")}</span>
+                    <strong style={{ color: h.ok ? "var(--brand)" : "var(--danger)" }}>{h.ok ? t("backup.history.ok") : t("backup.history.failed")}</strong>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
+        </div></Card>
 
         <Card><div className="stack">
           <h3><DatabaseBackup size={18} style={{ verticalAlign: "-3px" }} /> {t("backup.create")}</h3>
@@ -108,6 +167,15 @@ export function BackupPage() {
         </div></Card>
         <Banner>{t("backup.licenseNote")}</Banner>
       </div>
+      {keyShown ? (
+        <ConfirmSheet title={t("backup.key.title")} confirmLabel={t("backup.key.saved")} onClose={() => setKeyShown(null)}
+          onConfirm={async () => { await backups.acknowledgeRecoveryKey(); setKeyShown(null); if (backups.cloudSupported && !backups.state.cloud) void connect(); }}>
+          <p>{t("backup.key.text")}</p>
+          <div className="mono strong ltr" style={{ fontSize: "1.2rem", letterSpacing: ".06em", margin: "10px 0" }} data-testid="recovery-key">{keyShown}</div>
+          <Button sm onClick={() => void copyText(keyShown).then(() => toast(t("common.copied")))}>{t("backup.key.copy")}</Button>
+          <Banner tone="warn">{t("backup.key.warning")}</Banner>
+        </ConfirmSheet>
+      ) : null}
       {confirm ? (
         <ConfirmSheet title={t("backup.confirmTitle")} danger confirmLabel={t("backup.restoreNow")} disabled={busy || typed.trim().toUpperCase() !== "RESTORE"} onClose={() => setConfirm(null)} onConfirm={() => void doRestore()}>
           <p>{t("backup.confirmText", { customers: num(confirm.counts.customers ?? 0) })}</p>

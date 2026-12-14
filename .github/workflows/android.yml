@@ -3,7 +3,7 @@ name: Build Android app
 on:
   push:
     branches: [main, "claude/**"]
-    paths: ["app/**", "packages/**", "package*.json", ".github/workflows/android.yml"]
+    paths: ["app/**", "backend/**", "license-manager/**", "packages/**", "package*.json", ".github/workflows/android.yml"]
   workflow_dispatch:
     inputs:
       trusted_keys_json:
@@ -47,6 +47,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Backend tests (activation service)
+        run: npm test --prefix backend
       - run: npm run build -w app
       - run: npx cap sync android
         working-directory: app
@@ -72,6 +74,39 @@ jobs:
         run: |
           for f in app/android/app/build/outputs/apk/*/*.apk app/android/app/build/outputs/bundle/release/*.aab; do node scripts/check-no-private-key.mjs "$f"; done
 
+      # ---- APK signing -------------------------------------------------------------------------------------------------
+      # The release APK is built UNSIGNED by Gradle. We sign it here with YOUR app key (.smiapp file, same format as the
+      # SmartManager Installments License Manager) kept in two GitHub secrets. Without the secrets the package falls back
+      # to the debug-signed APK, which installs fine but must not be used for the Play Store or long-term distribution.
+      - name: Self-test the APK signer with a throwaway key (verified by Android's apksigner)
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          UNSIGNED=$(ls app/android/app/build/outputs/apk/release/*.apk | head -1)
+          node license-manager/tools/sign-apk.cjs --in "$UNSIGNED" --out "$RUNNER_TEMP/throwaway-signed.apk" --throwaway
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/throwaway-signed.apk"
+
+      - name: Sign the release APK with YOUR app key (only when the GitHub secrets exist)
+        env:
+          SMI_APP_KEY_FILE: ${{ secrets.SMI_APP_KEY_FILE }}
+          SMI_APP_KEY_PASS: ${{ secrets.SMI_APP_KEY_PASSPHRASE }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p signed; ST=signed/SIGNING_STATUS.txt
+          [ -n "$SMI_APP_KEY_FILE" ] && echo "SMI_APP_KEY_FILE: present" > $ST || echo "SMI_APP_KEY_FILE: MISSING" > $ST
+          [ -n "$SMI_APP_KEY_PASS" ] && echo "SMI_APP_KEY_PASSPHRASE: present" >> $ST || echo "SMI_APP_KEY_PASSPHRASE: MISSING" >> $ST
+          if [ -z "$SMI_APP_KEY_FILE" ] || [ -z "$SMI_APP_KEY_PASS" ]; then echo "result: NOT SIGNED with your key (secrets missing). The package contains the debug-signed APK instead." >> $ST; exit 0; fi
+          UNSIGNED=$(ls app/android/app/build/outputs/apk/release/*.apk | head -1)
+          printf '%s' "$SMI_APP_KEY_FILE" > "$RUNNER_TEMP/app.smiapp"
+          if ! node license-manager/tools/sign-apk.cjs --in "$UNSIGNED" --out signed/SmartManagerLoyalty-SIGNED.apk --key "$RUNNER_TEMP/app.smiapp" > "$RUNNER_TEMP/sign.txt" 2>&1; then
+            echo "result: NOT SIGNED - $(grep -m1 ERROR "$RUNNER_TEMP/sign.txt")" >> $ST; rm -f signed/SmartManagerLoyalty-SIGNED.apk; exit 0
+          fi
+          if "$BT/apksigner" verify --print-certs signed/SmartManagerLoyalty-SIGNED.apk > "$RUNNER_TEMP/verify.txt" 2>&1; then
+            echo "result: SIGNED with your app key and verified by apksigner" >> $ST; grep -E "certificate SHA-256 digest" "$RUNNER_TEMP/verify.txt" | head -1 >> $ST
+          else
+            echo "result: NOT SIGNED - apksigner verification failed" >> $ST; head -c 400 "$RUNNER_TEMP/verify.txt" >> $ST; rm -f signed/SmartManagerLoyalty-SIGNED.apk
+          fi
+          rm -f "$RUNNER_TEMP/app.smiapp"
+
       - uses: actions/upload-artifact@v4
         with:
           name: smartmanager-loyalty-android
@@ -84,12 +119,13 @@ jobs:
         run: |
           P=SmartManager-Loyalty-Package
           mkdir -p $P/License-Manager $P/docs
-          cp app/android/app/build/outputs/apk/debug/app-debug.apk $P/SmartManagerLoyalty.apk
+          if [ -f signed/SmartManagerLoyalty-SIGNED.apk ]; then cp signed/SmartManagerLoyalty-SIGNED.apk $P/SmartManagerLoyalty.apk; else cp app/android/app/build/outputs/apk/debug/app-debug.apk $P/SmartManagerLoyalty.apk; fi
+          cp signed/SIGNING_STATUS.txt $P/SIGNING_STATUS.txt
           cp license-manager/index.html $P/License-Manager/index.html
           cp package/START_HERE.txt $P/START_HERE.txt
-          cp docs/LICENSE_GENERATOR_GUIDE.md docs/LICENSING.md docs/BACKUP_RESTORE.md docs/BUILD_ANDROID.md docs/BUILD_IOS.md $P/docs/
+          cp docs/LICENSE_GENERATOR_GUIDE.md docs/LICENSING.md docs/BACKUP_RESTORE.md docs/BUILD_ANDROID.md docs/BUILD_IOS.md docs/ACCOUNTS_TRIAL_PAYMENTS.md docs/BACKEND_DEPLOY.md docs/CLOUD_BACKUP.md docs/ASSISTANT.md docs/APK_SIGNING.md $P/docs/
           KEYS=$(node -p "require('./app/trusted-keys.json').map(k=>k.keyId).join(', ') || 'NONE - the app cannot be activated'")
-          { echo "Built from commit $GITHUB_SHA (run $GITHUB_RUN_NUMBER)"; echo "Trusted license key ids: $KEYS"; echo "APK sha256: $(sha256sum $P/SmartManagerLoyalty.apk | cut -d' ' -f1)"; } > $P/BUILD_INFO.txt
+          { echo "Built from commit $GITHUB_SHA (run $GITHUB_RUN_NUMBER)"; echo "Trusted license key ids: $KEYS"; echo "APK: $(grep '^result' $P/SIGNING_STATUS.txt)"; echo "APK sha256: $(sha256sum $P/SmartManagerLoyalty.apk | cut -d' ' -f1)"; } > $P/BUILD_INFO.txt
           node scripts/check-no-private-key.mjs $P/SmartManagerLoyalty.apk
           zip -r $P.zip $P
       - uses: actions/upload-artifact@v4

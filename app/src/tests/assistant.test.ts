@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck -- uses the backend's JS test helpers: the real Worker route with a fake Workers-AI binding
 import { describe, expect, it } from "vitest";
 import { world } from "../../../backend/test/helpers.js";

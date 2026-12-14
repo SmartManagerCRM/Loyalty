@@ -31,5 +31,6 @@
         </provider>
     </application>
 
-    <!-- Fully offline app: no INTERNET permission, no storage, contacts, SMS or phone permissions. -->
+    <!-- Network is used ONLY for sign-in / trial / payments / the optional AI assistant. No storage, contacts, SMS or phone permissions. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

@@ -6,6 +6,8 @@ import { LicenseManager } from "../services/licensing";
 import { createAccess } from "../services/accessConfig";
 import type { AccessRuntime } from "../services/accessRuntime";
 import { DomainError } from "../database/db";
+import { BackupManager, createLocalStore } from "../services/backupManager";
+import { createCloudFile } from "../services/cloudFile";
 import { createSecureKV } from "../services/secureStorage";
 import type { SettingsMap } from "../domain/settings";
 
@@ -14,6 +16,7 @@ export interface Booted {
   license: LicenseManager;
   /** null when no backend is configured (offline license only) */
   access: AccessRuntime | null;
+  backups: BackupManager;
   settings: SettingsMap;
   platform: "android" | "ios" | "web";
 }
@@ -46,5 +49,7 @@ export async function boot(): Promise<Booted> {
     },
   });
   const settings = await svc.settings.all();
-  return { svc, license, access, settings, platform };
+  const backups = new BackupManager(svc, kv, await createLocalStore().catch(() => null), createCloudFile());
+  await backups.load();
+  return { svc, license, access, backups, settings, platform };
 }

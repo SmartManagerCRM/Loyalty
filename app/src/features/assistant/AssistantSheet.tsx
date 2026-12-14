@@ -30,13 +30,13 @@ export function AssistantButton() {
 function AssistantSheet({ onClose }: { onClose(): void }) {
   const { access, svc, settings, t } = useApp();
   const [consent, setConsent] = useState(readConsent());
-  const [, force] = useState(0);
+  const [tick, force] = useState(0);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const run = useMemo(() => createAssistantTools(svc), [svc]);
   const api = useMemo(() => (access ? new AssistantApi(access, access.api.base) : null), [access]);
-  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [busy, lines.length]);
+  useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [busy, tick]);
   const lang = settings.locale.language;
 
   const errText = (e: AssistantError) => t(`ai.err.${e === "too_large" ? "error" : e === "unauthorized" ? "unknown_installation" : e}`);

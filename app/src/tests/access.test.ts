@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck -- imports the backend's JS test helpers (real Worker + real SQL on SQLite) so the app and backend are tested against each other
 import { describe, expect, it } from "vitest";
 import { world, DAY, NOW0 } from "../../../backend/test/helpers.js";
