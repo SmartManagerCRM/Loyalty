@@ -649,7 +649,7 @@ export const ASSISTANT_PROFILES = {
 export function assistantProfile(productId) { return ASSISTANT_PROFILES[productId] || null; }
 
 async function assistantChat(request, store, env, ip, now) {
-  const body = await readJson(request);
+  const body = await readJson(request, 100_000);
   const inst = await store.installation(String(body.installationId || ''));
   if (!inst) throw new HttpError('unknown_installation', 404);
   const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${inst.product_id}|${body.deviceKey}`);
@@ -695,9 +695,9 @@ async function assistantChat(request, store, env, ip, now) {
 }
 
 // ------------------------------------------------------------------ router
-async function readJson(request) {
+async function readJson(request, max = 20_000) {
   const text = await request.text();
-  if (text.length > 20_000) throw new HttpError('too_large', 413);
+  if (text.length > max) throw new HttpError('too_large', 413);
   try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' ? v : {}; } catch { throw new HttpError('bad_json'); }
 }
 

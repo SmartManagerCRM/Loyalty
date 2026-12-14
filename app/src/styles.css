@@ -239,3 +239,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .nav a.active svg { fill: var(--forest); fill-opacity: .15; }
 .btn.primary { background: var(--forest); border-color: var(--forest); }
 .fab { background: var(--forest); }
+
+/* AI assistant button: opposite corner from the add (+) button so they never overlap */
+.fab-assistant { position: fixed; inset-inline-start: 16px; bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); z-index: 24; width: 48px; height: 48px; border-radius: 16px; background: var(--brand-deep, var(--brand)); color: #fff; border: 0; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(20,107,84,.35); }
+@media print { .fab-assistant { display: none; } }

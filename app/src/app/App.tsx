@@ -26,6 +26,7 @@ import { PrivacyPage } from "../features/settings/PrivacyPage";
 import { ActivationScreen } from "../features/licensing/ActivationScreen";
 import { AccountPage } from "../features/account/AccountPage";
 import { AccessGate } from "../features/account/AccessGate";
+import { AssistantButton } from "../features/assistant/AssistantSheet";
 import { SetupWizard } from "../features/setup/SetupWizard";
 
 function LicenseBanner() {
@@ -119,6 +120,7 @@ function Shell() {
           </NavLink>
         ))}
       </nav>
+      <AssistantButton />
       <Toasts />
     </div>
   );
