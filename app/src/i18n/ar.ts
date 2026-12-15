@@ -340,4 +340,7 @@ export const ar: Record<string, string> = {
   "backup.history.phone": "هذا الهاتف",
   "backup.history.ok": "ناجح",
   "backup.history.failed": "فشل",
+  "ai.voice": "انطق سؤالك",
+  "ai.voicePrompt": "اسأل عن نشاطك التجاري…",
+  "ai.voiceMissing": "الإدخال الصوتي غير متاح على هذا الهاتف (لا يوجد تطبيق للتعرف على الكلام).",
 };

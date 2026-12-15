@@ -346,4 +346,7 @@ export const fr: Record<string, string> = {
   "backup.history.phone": "Ce téléphone",
   "backup.history.ok": "OK",
   "backup.history.failed": "Échec",
+  "ai.voice": "Posez votre question à voix haute",
+  "ai.voicePrompt": "Posez une question sur votre activité…",
+  "ai.voiceMissing": "La saisie vocale n'est pas disponible sur ce téléphone (aucune application de reconnaissance vocale).",
 };

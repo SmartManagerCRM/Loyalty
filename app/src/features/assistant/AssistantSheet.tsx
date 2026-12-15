@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, useEffect } from "react";
-import { Sparkles, Send, Trash2, ShieldCheck } from "lucide-react";
+import { Sparkles, Send, Trash2, ShieldCheck, Mic } from "lucide-react";
 import { useApp } from "../../app/AppContext";
 import { Button, Sheet, Spinner } from "../../components/ui";
 import { AssistantApi } from "../../services/assistantApi";
 import { runAgent, type AssistantError, type ChatMessage } from "../../domain/assistant";
+import { listen, voiceSupported } from "../../services/speech";
 import { createAssistantTools } from "../../repositories/assistantTools";
 
 const CONSENT_KEY = "sm.assistant.consent.v1";
@@ -58,6 +59,13 @@ function AssistantSheet({ onClose }: { onClose(): void }) {
     setBusy(false);
     force((n) => n + 1);
   };
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  const speak = async () => {
+    setVoiceMissing(false);
+    const r = await listen(lang, t("ai.voicePrompt"));
+    if (!r.ok) { setVoiceMissing(true); return; }
+    if (r.text) void send(r.text); // spoken questions are sent straight away, like the Installments app
+  };
   const clear = () => { history = []; lines = []; force((n) => n + 1); };
 
   const suggestions = [t("ai.s1"), t("ai.s2"), t("ai.s3"), t("ai.s4")];
@@ -90,8 +98,10 @@ function AssistantSheet({ onClose }: { onClose(): void }) {
           </div>
           <form className="row" onSubmit={(e) => { e.preventDefault(); void send(text); }}>
             <input className="input" style={{ flex: 1 }} value={text} maxLength={500} placeholder={t("ai.placeholder")} onChange={(e) => setText(e.target.value)} aria-label={t("ai.placeholder")} />
+            {voiceSupported() ? <Button variant="soft" type="button" disabled={busy} onClick={() => void speak()} aria-label={t("ai.voice")}><Mic size={16} /></Button> : null}
             <Button variant="primary" type="submit" disabled={busy || !text.trim()} aria-label={t("ai.send")}><Send size={16} /></Button>
           </form>
+          {voiceMissing ? <p className="small err">{t("ai.voiceMissing")}</p> : null}
           <div className="row between">
             <span className="small muted">{t("ai.disclaimer")}</span>
             {lines.length ? <Button variant="soft" sm onClick={clear}><Trash2 size={14} /> {t("ai.clear")}</Button> : null}
