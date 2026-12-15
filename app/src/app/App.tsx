@@ -24,6 +24,8 @@ import { BackupPage } from "../features/settings/BackupPage";
 import { LicensePage } from "../features/settings/LicensePage";
 import { PrivacyPage } from "../features/settings/PrivacyPage";
 import { ActivationScreen } from "../features/licensing/ActivationScreen";
+import { UpdatePage } from "../features/settings/UpdatePage";
+import { UpdateActions } from "../features/settings/UpdatePage";
 import { AccountPage } from "../features/account/AccountPage";
 import { AccessGate } from "../features/account/AccessGate";
 import { AssistantButton } from "../features/assistant/AssistantSheet";
@@ -41,6 +43,20 @@ function LicenseBanner() {
       <Banner tone={tone} action={<LinkButton to="/settings/license" sm variant="soft">{t("license.manage")}</LinkButton>}>
         <strong>{t(`licenseBanner.${s.kind}.title`)}</strong>
         <div className="small">{t(`licenseBanner.${s.kind}.text`, { date: exp ? date(exp, false) : "" })}</div>
+      </Banner>
+    </div>
+  );
+}
+
+function UpdateBanner() {
+  const { updateState: s, t } = useApp();
+  const loc = useLocation();
+  if (!s.available || loc.pathname === "/settings/updates") return null;
+  return (
+    <div style={{ padding: "8px 14px 0", maxWidth: 760, margin: "0 auto" }}>
+      <Banner tone="info">
+        <strong>{t("upd.available", { version: s.available.versionName })}</strong>
+        <div style={{ marginTop: 6 }}><UpdateActions /></div>
       </Banner>
     </div>
   );
@@ -91,6 +107,7 @@ function Shell() {
     <div className="app" key={lang}>
       <LicenseBanner />
       <TrialBanner />
+      <UpdateBanner />
       <Routes>
         <Route path="/today" element={<TodayPage />} />
         <Route path="/customers" element={<CustomersPage />} />
@@ -110,6 +127,7 @@ function Shell() {
         <Route path="/settings/rules" element={<RulesPage />} />
         <Route path="/settings/templates" element={<TemplatesPage />} />
         <Route path="/settings/backup" element={<BackupPage />} />
+        <Route path="/settings/updates" element={<UpdatePage />} />
         <Route path="/settings/account" element={<AccountPage />} />
         <Route path="/settings/license" element={<LicensePage />} />
         <Route path="/settings/privacy" element={<PrivacyPage />} />

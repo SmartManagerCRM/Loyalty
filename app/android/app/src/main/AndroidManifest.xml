@@ -33,4 +33,6 @@
 
     <!-- Network is used ONLY for sign-in / trial / payments / the optional AI assistant. No storage, contacts, SMS or phone permissions. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the in-app updater open Android's installer for a new APK (direct installs only; Android asks the customer first). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

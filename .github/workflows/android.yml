@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, "claude/**"]
     paths: ["app/**", "backend/**", "license-manager/**", "packages/**", "package*.json", ".github/workflows/android.yml"]
+    tags: ["v*"]   # a version tag (e.g. v1.2.0) = "release this build to customers' in-app update"
   workflow_dispatch:
     inputs:
       trusted_keys_json:
@@ -59,6 +60,10 @@ jobs:
         run: echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks" && echo "SMLOYALTY_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
         env: { KS: "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" }
 
+      - name: Version name from the tag (v1.2.0 -> 1.2.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - name: Build APK and AAB
         working-directory: app/android
         env:
@@ -106,6 +111,29 @@ jobs:
             echo "result: NOT SIGNED - apksigner verification failed" >> $ST; head -c 400 "$RUNNER_TEMP/verify.txt" >> $ST; rm -f signed/SmartManagerLoyalty-SIGNED.apk
           fi
           rm -f "$RUNNER_TEMP/app.smiapp"
+
+      - name: Release to customers (in-app update feed) - ONLY for version tags v*, ONLY when the APK was signed and verified
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set +e
+          SIGNED=signed/SmartManagerLoyalty-SIGNED.apk
+          if [ ! -f "$SIGNED" ]; then echo "No signed APK (add the signing secrets) - nothing released."; exit 0; fi
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          CODE=$("$BT/aapt2" dump badging "$SIGNED" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          NAME=$("$BT/aapt2" dump badging "$SIGNED" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          SHA=$(sha256sum "$SIGNED" | cut -d' ' -f1); SIZE=$(stat -c %s "$SIGNED")
+          NOTES=$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | head -c 500)
+          rm -rf /tmp/rel && mkdir -p /tmp/rel && cp "$SIGNED" /tmp/rel/SmartManagerLoyalty.apk
+          python3 - "$CODE" "$NAME" "$SHA" "$SIZE" "$NOTES" "${{ github.repository }}" > /tmp/rel/latest.json <<'PY'
+          import json, sys
+          code, name, sha, size, notes, repo = sys.argv[1:7]
+          print(json.dumps({"versionCode": int(code), "versionName": name, "sha256": sha, "sizeBytes": int(size), "notes": notes,
+                            "apkUrl": f"https://raw.githubusercontent.com/{repo}/ci-release/SmartManagerLoyalty.apk"}, ensure_ascii=False, indent=2))
+          PY
+          cat /tmp/rel/latest.json
+          cd /tmp/rel && git init -q -b ci-release && git add -A \
+            && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Release $NAME (versionCode $CODE)" \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-release && echo "Released $NAME"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,4 +1,4 @@
-import { UserRound, BarChart3, DatabaseBackup, FileText, KeyRound, ListChecks, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { Download, UserRound, BarChart3, DatabaseBackup, FileText, KeyRound, ListChecks, Settings2, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useApp } from "../../app/AppContext";
 import { Page } from "../../components/Page";
 import { Badge, ListRow } from "../../components/ui";
@@ -15,6 +15,7 @@ export function MorePage() {
     { to: "/settings", icon: Settings2, label: t("more.settings"), sub: t("more.settingsSub") },
     ...(access ? [{ to: "/settings/account", icon: UserRound, label: t("acc.title"), sub: accessState ? t(`acc.state.${accessState.decision.state}`) : "" }] : []),
     { to: "/settings/license", icon: KeyRound, label: t("more.license"), sub: t(`license.status.${licenseStatus.kind}`) },
+    { to: "/settings/updates", icon: Download, label: t("upd.title"), sub: `v${__APP_VERSION__}` },
     { to: "/settings/privacy", icon: ShieldCheck, label: t("more.privacy"), sub: t("more.privacySub") },
   ];
   return (

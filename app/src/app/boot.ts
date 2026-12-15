@@ -8,6 +8,7 @@ import type { AccessRuntime } from "../services/accessRuntime";
 import { DomainError } from "../database/db";
 import { BackupManager, createLocalStore } from "../services/backupManager";
 import { createCloudFile } from "../services/cloudFile";
+import { createUpdateManager, UpdateManager } from "../services/updateManager";
 import { createSecureKV } from "../services/secureStorage";
 import type { SettingsMap } from "../domain/settings";
 
@@ -17,6 +18,7 @@ export interface Booted {
   /** null when no backend is configured (offline license only) */
   access: AccessRuntime | null;
   backups: BackupManager;
+  updates: UpdateManager;
   settings: SettingsMap;
   platform: "android" | "ios" | "web";
 }
@@ -51,5 +53,6 @@ export async function boot(): Promise<Booted> {
   const settings = await svc.settings.all();
   const backups = new BackupManager(svc, kv, await createLocalStore().catch(() => null), createCloudFile());
   await backups.load();
-  return { svc, license, access, backups, settings, platform };
+  const updates = await createUpdateManager(kv, __UPDATE_FEED_URL__);
+  return { svc, license, access, backups, updates, settings, platform };
 }

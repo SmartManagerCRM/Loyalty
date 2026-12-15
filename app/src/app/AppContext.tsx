@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Services } from "../repositories";
 import type { LicenseManager, LicenseStatus } from "../services/licensing";
 import type { AccessRuntime, AccessUi } from "../services/accessRuntime";
+import type { UpdateManager, UpdateUi } from "../services/updateManager";
 import type { BackupManager, BackupUi } from "../services/backupManager";
 import type { SettingsMap } from "../domain/settings";
 import { formatInstant, formatNumber, formatYmd, TFn, translate, LANGUAGES } from "../i18n";
@@ -18,6 +19,8 @@ export interface AppValue {
   /** Account / trial / paid access; null when the build has no backend configured */
   access: AccessRuntime | null;
   accessState: AccessUi | null;
+  updates: UpdateManager;
+  updateState: UpdateUi;
   backups: BackupManager;
   backupState: BackupUi;
   canWrite: boolean;
@@ -44,9 +47,10 @@ export const useApp = (): AppValue => {
   return v;
 };
 
-export function AppProvider({ svc, license, access, backups, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; backups: BackupManager; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
+export function AppProvider({ svc, license, access, backups, updates, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; backups: BackupManager; updates: UpdateManager; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
   const [settings, setSettings] = useState(initialSettings);
   const [licenseStatus, setLicenseStatus] = useState(license.status);
+  const [updateState, setUpdateState] = useState<UpdateUi>(updates.state);
   const [backupState, setBackupState] = useState<BackupUi>(backups.state);
   const [accessState, setAccessState] = useState<AccessUi | null>(access?.state ?? null);
   const [version, setVersion] = useState(0);
@@ -54,21 +58,23 @@ export function AppProvider({ svc, license, access, backups, initialSettings, pl
   const toastId = useRef(0);
 
   useEffect(() => license.subscribe(setLicenseStatus), [license]);
+  useEffect(() => { const off = updates.subscribe(setUpdateState); return () => { off(); }; }, [updates]);
   useEffect(() => { const off = backups.subscribe(setBackupState); return () => { off(); }; }, [backups]);
   useEffect(() => {
     void backups.tick();
     const id = setInterval(() => void backups.tick(), 5 * 60_000);
     return () => { clearInterval(id); backups.stop(); };
   }, [backups]);
+  useEffect(() => { void updates.check(); }, [updates]);
   useEffect(() => (access ? access.subscribe(setAccessState) : undefined), [access]);
   // keep the license clock fresh while the app is open or resumed
   useEffect(() => {
-    const tick = () => { void license.touch(); void access?.onResume(); void backups.tick(); };
+    const tick = () => { void license.touch(); void access?.onResume(); void backups.tick(); void updates.check(); };
     const id = setInterval(tick, 5 * 60_000);
     const vis = () => document.visibilityState === "visible" && tick();
     document.addEventListener("visibilitychange", vis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", vis); };
-  }, [license, access, backups]);
+  }, [license, access, backups, updates]);
 
   const lang = settings.locale.language;
   useEffect(() => {
@@ -93,7 +99,7 @@ export function AppProvider({ svc, license, access, backups, initialSettings, pl
   const value = useMemo<AppValue>(() => {
     const cur: CurrencyConfig = settings.currency;
     return {
-      svc, license, licenseStatus, access, accessState, backups, backupState, canWrite: licenseStatus.kind === "active" || !!accessState?.decision.granted, settings, reloadSettings, version, bump, t, lang,
+      svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, canWrite: licenseStatus.kind === "active" || !!accessState?.decision.granted, settings, reloadSettings, version, bump, t, lang,
       money: (m) => formatMoney(m, cur),
       date: (s, withTime) => (s.length === 10 ? formatYmd(s, settings.locale.dateFormat) : formatInstant(s, settings.locale.dateFormat, withTime)),
       num: formatNumber,
@@ -108,7 +114,7 @@ export function AppProvider({ svc, license, access, backups, initialSettings, pl
       },
       platform,
     };
-  }, [svc, license, licenseStatus, access, accessState, backups, backupState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform]);
+  }, [svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

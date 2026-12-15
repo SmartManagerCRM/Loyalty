@@ -48,7 +48,7 @@ export default defineConfig({
     },
   ],
   base: "./",
-  define: { __TRUSTED_KEYS__: JSON.stringify(loadTrustedKeys()), __APP_VERSION__: JSON.stringify("1.1.0"), __ACCESS_CONFIG__: JSON.stringify(loadAccessConfig()) },
+  define: { __TRUSTED_KEYS__: JSON.stringify(loadTrustedKeys()), __APP_VERSION__: JSON.stringify("1.1.0"), __ACCESS_CONFIG__: JSON.stringify(loadAccessConfig()), __UPDATE_FEED_URL__: JSON.stringify(process.env.SMLOYALTY_UPDATE_FEED ?? "https://raw.githubusercontent.com/SmartManagerCRM/Loyalty/ci-release/latest.json") },
   build: { target: "es2020", sourcemap: false, chunkSizeWarningLimit: 1200 },
   server: { host: true },
   test: { include: ["src/tests/**/*.test.ts"], environment: "node", testTimeout: 30000 },
