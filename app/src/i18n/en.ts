@@ -370,7 +370,7 @@ export const en: Record<string, string> = {
   "upd.downloading": "Downloading… {percent}%",
   "upd.check": "Check for updates",
   "upd.upToDate": "You have the latest version.",
-  "upd.autoNote": "The app also checks automatically every 12 hours when it is online. Your data is kept when you update.",
+  "upd.autoNote": "The app also checks automatically every time you open it when it is online. Your data is kept when you update.",
   "upd.notAvailable": "Updates from inside the app are available on Android only.",
   "upd.err.network": "Could not reach the update server. Check your connection and try again.",
   "upd.err.corrupt": "The downloaded file did not pass the safety check. Nothing was installed. Try again.",

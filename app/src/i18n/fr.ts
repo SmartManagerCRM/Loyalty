@@ -357,7 +357,7 @@ export const fr: Record<string, string> = {
   "upd.downloading": "Téléchargement… {percent} %",
   "upd.check": "Rechercher des mises à jour",
   "upd.upToDate": "Vous avez la dernière version.",
-  "upd.autoNote": "L'application vérifie aussi automatiquement toutes les 12 heures lorsqu'elle est en ligne. Vos données sont conservées lors de la mise à jour.",
+  "upd.autoNote": "L'application vérifie aussi automatiquement à chaque ouverture lorsqu'elle est en ligne. Vos données sont conservées lors de la mise à jour.",
   "upd.notAvailable": "Les mises à jour depuis l'application ne sont disponibles que sur Android.",
   "upd.err.network": "Impossible de joindre le serveur de mise à jour. Vérifiez votre connexion et réessayez.",
   "upd.err.corrupt": "Le fichier téléchargé n'a pas réussi la vérification de sécurité. Rien n'a été installé. Réessayez.",

@@ -2,7 +2,8 @@ export interface UpdateInfo { versionCode: number; versionName: string; apkUrl: 
 
 /** Only these hosts may serve an update (HTTPS only). Android additionally refuses the APK unless it is signed with the SAME key as the installed app. */
 export const UPDATE_HOSTS = ["github.com", "raw.githubusercontent.com", "objects.githubusercontent.com"];
-export const CHECK_EVERY_MS = 12 * 3_600_000;
+/** The app looks for an update every time it is opened (at most once per 5 minutes), a few seconds after it starts. */
+export const CHECK_EVERY_MS = 5 * 60_000;
 export const REMIND_AFTER_MS = 3 * 86_400_000;
 
 export function parseFeed(text: string): UpdateInfo | null {

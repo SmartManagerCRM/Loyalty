@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "reac
 import { Home, Users, Zap, Gift, Menu } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import { useApp } from "./AppContext";
-import { Banner, LinkButton, Toasts } from "../components/ui";
+import { Banner, LinkButton, Sheet, Toasts } from "../components/ui";
 import { TodayPage } from "../features/dashboard/TodayPage";
 import { CustomersPage } from "../features/customers/CustomersPage";
 import { CustomerFormPage } from "../features/customers/CustomerForm";
@@ -62,6 +62,20 @@ function UpdateBanner() {
   );
 }
 
+/** Pop-up that appears by itself a few seconds after the app opens when a newer version is available. */
+function UpdateDialog() {
+  const { updates, updateState: s, t } = useApp();
+  if (!s.popup || !s.available) return null;
+  return (
+    <Sheet title={t("upd.available", { version: s.available.versionName })} onClose={() => updates.hidePopup()}>
+      <div className="stack">
+        {s.available.notes ? <p>{s.available.notes}</p> : <p className="muted">{t("upd.autoNote")}</p>}
+        <UpdateActions />
+      </div>
+    </Sheet>
+  );
+}
+
 function TrialBanner() {
   const { accessState: s, licenseStatus, t, date } = useApp();
   if (!s || licenseStatus.kind === "active") return null;
@@ -108,6 +122,7 @@ function Shell() {
       <LicenseBanner />
       <TrialBanner />
       <UpdateBanner />
+      <UpdateDialog />
       <Routes>
         <Route path="/today" element={<TodayPage />} />
         <Route path="/customers" element={<CustomersPage />} />
