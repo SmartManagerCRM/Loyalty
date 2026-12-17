@@ -125,7 +125,6 @@ function Shell() {
       <LicenseBanner />
       <TrialBanner />
       <UpdateBanner />
-      <UpdateDialog />
       <Routes>
         <Route path="/today" element={<TodayPage />} />
         <Route path="/customers" element={<CustomersPage />} />
@@ -164,7 +163,7 @@ function Shell() {
   );
 }
 
-export function App() {
+function AppInner() {
   const { licenseStatus, settings, access, accessState, entry } = useApp();
   const [view, setView] = useState<"gate" | "license" | "readonly">("gate");
   const licenseBlocked = licenseStatus.kind === "unlicensed" || licenseStatus.kind === "invalid";
@@ -183,4 +182,9 @@ export function App() {
     return canWrite ? <><SetupWizard /><Toasts /></> : <><ActivationScreen /><Toasts /></>;
   }
   return <Shell />;
+}
+
+/** The update pop-up lives above every screen (welcome, demo, activation gate, main app) so it always appears a few seconds after opening. */
+export function App() {
+  return <><AppInner /><UpdateDialog /></>;
 }
