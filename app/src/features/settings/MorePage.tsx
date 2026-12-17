@@ -4,7 +4,7 @@ import { Page } from "../../components/Page";
 import { Badge, ListRow } from "../../components/ui";
 
 export function MorePage() {
-  const { t, licenseStatus, settings, access, accessState } = useApp();
+  const { t, licenseStatus, settings, access, accessState, demo } = useApp();
   const items = [
     { to: "/reports", icon: BarChart3, label: t("more.reports"), sub: t("more.reportsSub") },
     { to: "/actions/followups", icon: ListChecks, label: t("followup.title"), sub: t("more.followupsSub") },
@@ -18,12 +18,13 @@ export function MorePage() {
     { to: "/settings/updates", icon: Download, label: t("upd.title"), sub: `v${__APP_VERSION__}` },
     { to: "/settings/privacy", icon: ShieldCheck, label: t("more.privacy"), sub: t("more.privacySub") },
   ];
+  const visible = demo ? items.filter((i) => !["/settings/backup", "/settings/license", "/settings/updates"].includes(i.to)) : items; // demo: real-business-only screens are hidden
   return (
     <Page title={t("nav.more")} back>
       <div className="stack">
         <p className="muted small">{settings.business.name} · v{__APP_VERSION__}</p>
         <div className="card flush list">
-          {items.map((i) => <ListRow key={i.to + i.label} to={i.to} leading={<i.icon color="var(--brand-deep)" />} title={i.label} sub={i.sub} trailing={i.to === "/settings/license" && licenseStatus.kind !== "active" && !accessState?.decision.granted ? <Badge tone="warn">!</Badge> : undefined} />)}
+          {visible.map((i) => <ListRow key={i.to + i.label} to={i.to} leading={<i.icon color="var(--brand-deep)" />} title={i.label} sub={i.sub} trailing={i.to === "/settings/license" && licenseStatus.kind !== "active" && !accessState?.decision.granted ? <Badge tone="warn">!</Badge> : undefined} />)}
         </div>
       </div>
     </Page>

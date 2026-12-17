@@ -29,11 +29,13 @@ import { UpdateActions } from "../features/settings/UpdatePage";
 import { AccountPage } from "../features/account/AccountPage";
 import { AccessGate } from "../features/account/AccessGate";
 import { AssistantButton } from "../features/assistant/AssistantSheet";
+import { WelcomeScreen } from "../features/welcome/WelcomeScreen";
+import { DemoBar } from "../features/welcome/DemoBar";
 import { SetupWizard } from "../features/setup/SetupWizard";
 
 function LicenseBanner() {
-  const { licenseStatus: s, accessState, t, date } = useApp();
-  if (s.kind === "active") return null;
+  const { licenseStatus: s, accessState, t, date, demo } = useApp();
+  if (s.kind === "active" || demo) return null;
   // A running trial / paid access is shown by TrialBanner instead; the offline-license prompt would be confusing next to it.
   if (accessState?.decision.granted) return null;
   const exp = s.payload?.expiresAt;
@@ -77,8 +79,8 @@ function UpdateDialog() {
 }
 
 function TrialBanner() {
-  const { accessState: s, licenseStatus, t, date } = useApp();
-  if (!s || licenseStatus.kind === "active") return null;
+  const { accessState: s, licenseStatus, t, date, demo } = useApp();
+  if (demo || !s || licenseStatus.kind === "active") return null;
   const d = s.decision;
   if (d.reminder === "none" && d.granted) return null;
   if (!d.granted && d.state === "none") return null;
@@ -119,6 +121,7 @@ function Shell() {
   ];
   return (
     <div className="app" key={lang}>
+      <DemoBar />
       <LicenseBanner />
       <TrialBanner />
       <UpdateBanner />
@@ -162,12 +165,14 @@ function Shell() {
 }
 
 export function App() {
-  const { licenseStatus, settings, access, accessState } = useApp();
+  const { licenseStatus, settings, access, accessState, entry } = useApp();
   const [view, setView] = useState<"gate" | "license" | "readonly">("gate");
   const licenseBlocked = licenseStatus.kind === "unlicensed" || licenseStatus.kind === "invalid";
   const granted = !!accessState?.decision.granted;
   const canWrite = licenseStatus.kind === "active" || granted;
 
+  if (entry === "welcome") return <><WelcomeScreen /><Toasts /></>;
+  if (entry === "demo") return <Shell />; // the demo is its own isolated shop: no license / account gate
   // Offline license is always the first priority; the account/trial gate only exists when a backend is configured.
   if (licenseBlocked && !granted) {
     if (!access || !accessState || view === "license") return <><ActivationScreen onBack={access ? () => setView("gate") : undefined} /><Toasts /></>;

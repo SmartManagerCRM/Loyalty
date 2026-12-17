@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useApp, useData } from "../../app/AppContext";
 import { Page } from "../../components/Page";
 import { Banner, BarChart, Button, Card, Empty, LinkButton, Spinner, Stat, Chevron } from "../../components/ui";
+import { SignInOut } from "./SignInOut";
 import { LogoMark } from "../../components/Logo";
 import type { Recommendation } from "../../repositories/dashboard";
 import { CustomerPicker, PurchaseSheet } from "../customers/sheets";
@@ -54,7 +55,7 @@ export function TodayPage() {
   return (
     <Page title="" root actions={<Button sm variant="primary" write onClick={() => setPicker(true)}><Plus />{t("today.recordPurchase")}</Button>}>
       <div className="stack-lg">
-        <div className="brandbar"><LogoMark /><div><b>{settings.business.name || t("app.name")}</b><small>LOYALTY</small></div></div>
+        <div className="brandbar"><LogoMark /><div><b>{settings.business.name || t("app.name")}</b><small>LOYALTY</small></div><SignInOut /></div>
         <div className="greet"><h2>{t("today.greeting")}</h2><p className="muted small">{t("today.greetingSub")}</p></div>
         {loading ? <Spinner /> : null}
         {error ? <Banner tone="danger">{t("err.unexpected")}</Banner> : null}

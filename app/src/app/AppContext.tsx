@@ -9,6 +9,8 @@ import { formatInstant, formatNumber, formatYmd, TFn, translate, LANGUAGES } fro
 import { formatMoney, CurrencyConfig } from "../domain/money";
 import { DomainError } from "../database/db";
 import type { Reason } from "../domain/types";
+import type { EntryMode } from "./entry";
+import { openExternal } from "../services/files";
 
 export interface Toast { id: number; text: string; error?: boolean }
 
@@ -24,6 +26,11 @@ export interface AppValue {
   backups: BackupManager;
   backupState: BackupUi;
   canWrite: boolean;
+  entry: EntryMode;
+  /** true while the fictional demo shop is open: nothing is ever sent and nothing real is touched */
+  demo: boolean;
+  /** Opens WhatsApp / SMS / e-mail links; in the demo it only explains that nothing is sent */
+  openLink(url: string): void;
   settings: SettingsMap;
   reloadSettings(): Promise<void>;
   version: number;
@@ -47,7 +54,7 @@ export const useApp = (): AppValue => {
   return v;
 };
 
-export function AppProvider({ svc, license, access, backups, updates, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; backups: BackupManager; updates: UpdateManager; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
+export function AppProvider({ svc, license, access, backups, updates, entry, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; backups: BackupManager; updates: UpdateManager; entry: EntryMode; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
   const [settings, setSettings] = useState(initialSettings);
   const [licenseStatus, setLicenseStatus] = useState(license.status);
   const [updateState, setUpdateState] = useState<UpdateUi>(updates.state);
@@ -99,7 +106,7 @@ export function AppProvider({ svc, license, access, backups, updates, initialSet
   const value = useMemo<AppValue>(() => {
     const cur: CurrencyConfig = settings.currency;
     return {
-      svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, canWrite: licenseStatus.kind === "active" || !!accessState?.decision.granted, settings, reloadSettings, version, bump, t, lang,
+      svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, canWrite: entry === "demo" || licenseStatus.kind === "active" || !!accessState?.decision.granted, entry, demo: entry === "demo", openLink: (url) => (entry === "demo" ? toast(translate(lang, "demo.noSend")) : openExternal(url)), settings, reloadSettings, version, bump, t, lang,
       money: (m) => formatMoney(m, cur),
       date: (s, withTime) => (s.length === 10 ? formatYmd(s, settings.locale.dateFormat) : formatInstant(s, settings.locale.dateFormat, withTime)),
       num: formatNumber,
@@ -114,7 +121,7 @@ export function AppProvider({ svc, license, access, backups, updates, initialSet
       },
       platform,
     };
-  }, [svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform]);
+  }, [svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform, entry]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
