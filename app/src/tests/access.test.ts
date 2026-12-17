@@ -205,4 +205,27 @@ describe("access runtime (trial, sign-in by e-mail code, Dodo checkout, restore)
     const p = provisionalEntitlement(PRODUCT, "i1", NOW0);
     expect(decideAccess(p, NOW0 + 8 * DAY, null).granted).toBe(false);
   });
+  it("a license granted by SmartManager's admin (manual, by e-mail) reaches the phone on refresh and is withdrawn when revoked", async () => {
+    const { w, rt, online } = await setup();
+    await rt.start(); await rt.sync(true);
+    await rt.requestCode("owner@shop.example"); w.now += 61_000;
+    await rt.verifyCode("owner@shop.example", w.mails.at(-1).code);
+    expect(rt.state.decision.state).toBe("trial");
+    // the website admin grants a lifetime license for that e-mail (what Admin → Licenses does through the activation service)
+    const g = await w.req("POST", "/admin/api/grant", { admin: true, body: { email: "owner@shop.example", productId: PRODUCT, mode: "lifetime", note: "Website license test" } });
+    expect(g.status).toBe(200);
+    const granted = await w.json(g);
+    expect(await rt.refreshStatus()).toBe(true);
+    expect(rt.state.decision).toMatchObject({ granted: true, state: "full" });
+    expect(rt.state.entitlement.source).toBe("manual");
+    // revoke -> the next refresh withdraws it
+    expect((await w.req("POST", `/admin/api/entitlements/${granted.entitlementId}/revoke`, { admin: true, body: { note: "revoked" } })).status).toBe(200);
+    expect(await rt.refreshStatus()).toBe(true);
+    expect(rt.state.decision.granted).toBe(false);
+    // offline: refreshStatus reports failure and keeps what it has
+    online.value = false;
+    expect(await rt.refreshStatus()).toBe(false);
+    expect(rt.state.busy).toBe(false);
+    rt.stop();
+  });
 });

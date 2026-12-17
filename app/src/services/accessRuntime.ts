@@ -42,6 +42,7 @@ export class AccessRuntime {
   private installationId = "";
   private deviceKey = "";
   private lastSync = 0;
+  private lastReached = false;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -119,11 +120,21 @@ export class AccessRuntime {
     if (!force && now - this.lastSync < MIN_SYNC_GAP) return;
     this.lastSync = now;
     const r = await this.api.register(this.installationId, this.deviceKey, this.appVersion, this.platform);
+    this.lastReached = r.ok;
     if (r.ok) await this.accept(r.value.raw);
     if (this.ui.plans.length === 0) {
       const p = await this.api.plans();
       if (p.ok) this.set({ plans: p.value });
     }
+  }
+
+  /**
+   * Pulls the latest signed entitlement now (Account and License pages: on open and from their Refresh button), so a license SmartManager
+   * activated for the signed-in e-mail (admin panel or website payment) shows without waiting for the next app start. Returns false offline.
+   */
+  async refreshStatus(): Promise<boolean> {
+    this.busy(true);
+    try { await this.sync(true); return this.lastReached; } catch { return false; } finally { this.busy(false); }
   }
 
   async onResume(): Promise<void> {
