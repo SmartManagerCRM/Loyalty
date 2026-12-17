@@ -14,7 +14,7 @@ export function MorePage() {
     { to: "/settings/templates", icon: FileText, label: t("more.templates"), sub: t("more.templatesSub") },
     { to: "/settings", icon: Settings2, label: t("more.settings"), sub: t("more.settingsSub") },
     ...(access ? [{ to: "/settings/account", icon: UserRound, label: t("acc.title"), sub: accessState ? t(`acc.state.${accessState.decision.state}`) : "" }] : []),
-    { to: "/settings/license", icon: KeyRound, label: t("more.license"), sub: t(`license.status.${licenseStatus.kind}`) },
+    { to: "/settings/license", icon: KeyRound, label: t("more.license"), sub: accessState?.decision.granted && licenseStatus.kind !== "active" ? t(`acc.state.${accessState.decision.state}`) : t(`license.status.${licenseStatus.kind}`) },
     { to: "/settings/updates", icon: Download, label: t("upd.title"), sub: `v${__APP_VERSION__}` },
     { to: "/settings/privacy", icon: ShieldCheck, label: t("more.privacy"), sub: t("more.privacySub") },
   ];
@@ -23,7 +23,7 @@ export function MorePage() {
       <div className="stack">
         <p className="muted small">{settings.business.name} · v{__APP_VERSION__}</p>
         <div className="card flush list">
-          {items.map((i) => <ListRow key={i.to + i.label} to={i.to} leading={<i.icon color="var(--brand-deep)" />} title={i.label} sub={i.sub} trailing={i.to === "/settings/license" && licenseStatus.kind !== "active" ? <Badge tone="warn">!</Badge> : undefined} />)}
+          {items.map((i) => <ListRow key={i.to + i.label} to={i.to} leading={<i.icon color="var(--brand-deep)" />} title={i.label} sub={i.sub} trailing={i.to === "/settings/license" && licenseStatus.kind !== "active" && !accessState?.decision.granted ? <Badge tone="warn">!</Badge> : undefined} />)}
         </div>
       </div>
     </Page>

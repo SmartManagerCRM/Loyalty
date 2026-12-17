@@ -40,10 +40,18 @@ export function LicensePage() {
             </div>
           </Card>
         ) : null}
-        <Banner tone={s.kind === "active" ? "ok" : planGranted ? "info" : s.kind === "expired" ? "danger" : "warn"}>
-          <strong>{t(`license.status.${s.kind}`)}</strong>
-          <div className="small">{t(`license.explain.${s.kind}`)}</div>
-        </Banner>
+        {s.kind !== "active" && planGranted ? (
+          // The account plan already licenses the app: never show the offline-license "Not activated / Import a license" prompt next to it.
+          <Banner tone="ok">
+            <strong>{t("license.viaAccount.title")}</strong>
+            <div className="small">{t("license.viaAccount.text")}</div>
+          </Banner>
+        ) : (
+          <Banner tone={s.kind === "active" ? "ok" : s.kind === "expired" ? "danger" : "warn"}>
+            <strong>{t(`license.status.${s.kind}`)}</strong>
+            <div className="small">{t(`license.explain.${s.kind}`)}</div>
+          </Banner>
+        )}
         {p ? (
           <Card>
             <div className="kv"><span className="muted">{t("license.type")}</span><strong>{t(`license.type.${p.licenseType}`)}</strong></div>
@@ -63,7 +71,7 @@ export function LicensePage() {
         <Banner>{t("license.dataSafe")}</Banner>
 
         <Card><div className="stack">
-          <h3><KeyRound size={18} style={{ verticalAlign: "-3px" }} /> {t("license.renew")}</h3>
+          <h3><KeyRound size={18} style={{ verticalAlign: "-3px" }} /> {t(s.kind !== "active" && planGranted ? "license.offlineOptional" : "license.renew")}</h3>
           <p className="muted small">{t("license.renewText")}</p>
           <div><div className="small muted">{t("activation.deviceCode")}</div><div className="mono strong ltr" data-testid="device-code">{license.fingerprint}</div></div>
           <TextField label={t("activation.reference")} value={ref} onChange={(e) => setRef(e.target.value)} maxLength={120} />
