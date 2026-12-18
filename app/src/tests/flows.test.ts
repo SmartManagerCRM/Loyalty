@@ -166,7 +166,8 @@ describe("backup & restore", () => {
     const { svc } = await populated();
     const plain = await svc.backup.export();
     const enc = await svc.backup.export("correct horse battery");
-    expect(enc.text).not.toContain("Sara");
+    expect(enc.text).not.toContain('"Sara"'); // quoted: random base64 ciphertext can by chance contain the bare letters "Sara" (~0.2% of runs), never the quoted JSON form
+    expect(enc.text).not.toContain("0501234567");
     expect(plain.filename).toMatch(/\.smloyaltybackup$/);
 
     const { db: db2 } = await openSqlJsDb();
