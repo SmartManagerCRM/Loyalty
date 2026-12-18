@@ -1,0 +1,8 @@
+{
+  "versionCode": 30,
+  "versionName": "1.0.30",
+  "sha256": "d5fe94dc23898138c436a08018f3470ac46d0e7b5969fb2b5a3536c75d474c8f",
+  "sizeBytes": 15964453,
+  "notes": "The encrypted-backup test looked for the bare letters 'Sara' in random base64 ciphertext, which collides by chance in ~0.2% of runs; it now checks the quoted JSON form.",
+  "apkUrl": "https://raw.githubusercontent.com/SmartManagerCRM/Loyalty/ci-release/SmartManagerLoyalty.apk"
+}
