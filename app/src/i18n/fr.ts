@@ -253,7 +253,7 @@ export const fr: Record<string, string> = {
   "acc.provisional": "Votre essai de 7 jours est en cours sur ce téléphone. Il sera confirmé avec le serveur à la prochaine connexion.",
   "acc.readOnlyNote": "L'application est en lecture seule : vous pouvez consulter, exporter et sauvegarder vos données. Passez à la version complète pour continuer à saisir ou modifier.",
   "acc.plansTitle": "Passer à la version complète",
-  "acc.plansText": "Payez en toute sécurité dans votre navigateur. L'accès s'active automatiquement après le paiement.",
+  "acc.plansText": "Payez en toute sécurité dans votre navigateur via Dodo Payments. L'accès s'active automatiquement après le paiement.",
   "acc.noPlans": "Aucune formule n'est disponible pour le moment. Vérifiez votre connexion et réessayez plus tard.",
   "acc.oneTime": "Paiement unique",
   "acc.forDays": "{n} jours",
@@ -402,4 +402,9 @@ export const fr: Record<string, string> = {
   "demoPage.text": "Ouvrez le café fictif pour essayer l'application ou la montrer à quelqu'un, sans toucher à vos vrais clients, points ni réglages.",
   "demoPage.p4": "Revenez à votre application en un geste",
   "demo.back": "Retour à mon application",
+  "acc.paidTitle": "Payé - accès à vie",
+  "acc.paidText": "Votre paiement via Dodo Payments a été reçu le {date}. Merci ! Toutes les fonctionnalités sont débloquées définitivement.",
+  "acc.lifetimeNoPay": "L'accès à vie est actif sur votre compte.",
+  "acc.nothingToUpgrade": "Rien à mettre à niveau",
+  "acc.nothingNote": "Vous avez déjà l'accès à vie. Ce bouton se réactivera si une nouvelle fonctionnalité payante devient disponible.",
 };

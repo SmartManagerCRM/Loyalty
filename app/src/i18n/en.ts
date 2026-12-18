@@ -266,7 +266,7 @@ export const en: Record<string, string> = {
   "acc.provisional": "Your 7-day trial is running on this phone. It is confirmed with the server the next time you are online.",
   "acc.readOnlyNote": "The app is read-only: you can view, export and back up your data. Upgrade to continue adding or changing data.",
   "acc.plansTitle": "Upgrade",
-  "acc.plansText": "Pay securely in your browser. Access activates automatically after payment.",
+  "acc.plansText": "Pay securely in your browser through Dodo Payments. Access activates automatically after payment.",
   "acc.noPlans": "No plans are available right now. Check your connection and try again later.",
   "acc.oneTime": "One-time payment",
   "acc.forDays": "{n} days",
@@ -415,4 +415,9 @@ export const en: Record<string, string> = {
   "demoPage.text": "Open the fictional café to try the app or show it to someone, without touching your real customers, points or settings.",
   "demoPage.p4": "Come back to your own app with one tap",
   "demo.back": "Back to my app",
+  "acc.paidTitle": "Paid - lifetime access",
+  "acc.paidText": "Your payment through Dodo Payments was received on {date}. Thank you! All features are unlocked for good.",
+  "acc.lifetimeNoPay": "Lifetime access is active on your account.",
+  "acc.nothingToUpgrade": "Nothing to upgrade",
+  "acc.nothingNote": "You already have lifetime access. This button turns on again if a new paid feature becomes available.",
 };
