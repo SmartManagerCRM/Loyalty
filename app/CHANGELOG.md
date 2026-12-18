@@ -7,3 +7,7 @@
 
 ## Update pop-up everywhere (release)
 - The "new version available" pop-up now shows over every screen (welcome, demo, activation) a few seconds after the app opens.
+
+## Demo page + correct version (release)
+- More -> Demo: open the sample shop any time; "Back to my app" from the demo.
+- App updates / More / Settings now show the real installed version number.
