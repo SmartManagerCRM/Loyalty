@@ -12,6 +12,7 @@ import { createUpdateManager, UpdateManager } from "../services/updateManager";
 import { createSecureKV } from "../services/secureStorage";
 import type { SettingsMap } from "../domain/settings";
 import { EntryMode, readEntry, resolveEntry } from "./entry";
+import { loadAppInfo } from "../services/appInfo";
 import { seedDemo } from "../repositories/demoData";
 
 export interface Booted {
@@ -25,6 +26,10 @@ export interface Booted {
   platform: "android" | "ios" | "web";
   /** welcome (first launch), demo (isolated fictional shop) or real */
   entry: EntryMode;
+  /** version actually installed (versionName), e.g. 1.0.25 */
+  appVersion: string;
+  /** a real (non-demo) business or license already exists on this phone */
+  hasReal: boolean;
 }
 
 async function openDb(demo = false): Promise<Db> {
@@ -43,11 +48,13 @@ export async function boot(): Promise<Booted> {
   await migrate(db);
   const kv = await createSecureKV();
   const platform = Capacitor.getPlatform() as Booted["platform"];
-  const license = new LicenseManager(db, kv, __TRUSTED_KEYS__, { appVersion: __APP_VERSION__, platform });
+  const info = await loadAppInfo(__APP_VERSION__);
+  const license = new LicenseManager(db, kv, __TRUSTED_KEYS__, { appVersion: info.version, platform });
   await license.init();
   const realSetup = await (await createServices(db, { assertWritable: () => undefined })).settings.all();
+  const hasReal = realSetup.setupComplete || license.canWrite();
   const entry = resolveEntry(readEntry(), realSetup.setupComplete, license.canWrite());
-  const updates = await createUpdateManager(kv, __UPDATE_FEED_URL__);
+  const updates = await createUpdateManager(kv, __UPDATE_FEED_URL__, info.build);
 
   if (entry === "demo") {
     // The demo is its OWN database with its own services: no license, account, trial, backups or assistant, and nothing ever shared with the real business.
@@ -56,11 +63,11 @@ export async function boot(): Promise<Booted> {
     const demoSvc = await createServices(demoDb, { assertWritable: () => undefined });
     if (!(await demoSvc.isSetupComplete())) await seedDemo(demoSvc, realSetup.locale.language);
     const inert = new BackupManager(demoSvc, kv, null, createCloudFile()); // never loaded: no automatic or cloud backups of demo data
-    return { svc: demoSvc, license, access: null, backups: inert, updates, settings: await demoSvc.settings.all(), platform, entry };
+    return { svc: demoSvc, license, access: null, backups: inert, updates, settings: await demoSvc.settings.all(), platform, entry, appVersion: info.version, hasReal };
   }
 
   // The account / trial clock starts only when the owner chooses "real": just looking at the welcome screen or the demo never starts it.
-  const access = entry === "real" ? await createAccess(kv, __APP_VERSION__, platform) : null;
+  const access = entry === "real" ? await createAccess(kv, info.version, platform) : null;
   await access?.start();
   // Writes are allowed by EITHER the offline license OR a granted trial/paid entitlement. Reading, exporting and backing up never need either.
   const svc = await createServices(db, {
@@ -72,5 +79,5 @@ export async function boot(): Promise<Booted> {
   const settings = await svc.settings.all();
   const backups = new BackupManager(svc, kv, await createLocalStore().catch(() => null), createCloudFile());
   if (entry === "real") await backups.load(); // not loaded on the welcome screen: nothing to back up yet
-  return { svc, license, access, backups, updates, settings, platform, entry };
+  return { svc, license, access, backups, updates, settings, platform, entry, appVersion: info.version, hasReal };
 }

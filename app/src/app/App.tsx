@@ -24,6 +24,7 @@ import { BackupPage } from "../features/settings/BackupPage";
 import { LicensePage } from "../features/settings/LicensePage";
 import { PrivacyPage } from "../features/settings/PrivacyPage";
 import { ActivationScreen } from "../features/licensing/ActivationScreen";
+import { DemoPage } from "../features/settings/DemoPage";
 import { UpdatePage } from "../features/settings/UpdatePage";
 import { UpdateActions } from "../features/settings/UpdatePage";
 import { AccountPage } from "../features/account/AccountPage";
@@ -144,6 +145,7 @@ function Shell() {
         <Route path="/settings/rules" element={<RulesPage />} />
         <Route path="/settings/templates" element={<TemplatesPage />} />
         <Route path="/settings/backup" element={<BackupPage />} />
+        <Route path="/settings/demo" element={<DemoPage />} />
         <Route path="/settings/updates" element={<UpdatePage />} />
         <Route path="/settings/account" element={<AccountPage />} />
         <Route path="/settings/license" element={<LicensePage />} />

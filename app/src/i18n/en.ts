@@ -410,4 +410,9 @@ export const en: Record<string, string> = {
   "demo.resetText": "The demo shop will go back to its original sample data. Your real business is not affected.",
   "demo.exit": "Exit demo",
   "demo.noSend": "Demo: nothing is sent. In the real app this would open the message for you to send.",
+  "demoPage.title": "Demo",
+  "demoPage.sub": "Explore a sample shop any time",
+  "demoPage.text": "Open the fictional café to try the app or show it to someone, without touching your real customers, points or settings.",
+  "demoPage.p4": "Come back to your own app with one tap",
+  "demo.back": "Back to my app",
 };

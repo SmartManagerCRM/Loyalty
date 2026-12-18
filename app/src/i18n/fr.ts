@@ -397,4 +397,9 @@ export const fr: Record<string, string> = {
   "demo.resetText": "La boutique de démonstration reviendra à ses données d'exemple. Votre vraie activité n'est pas touchée.",
   "demo.exit": "Quitter la démo",
   "demo.noSend": "Démo : rien n'est envoyé. Dans l'application réelle, le message s'ouvrirait pour que vous l'envoyiez.",
+  "demoPage.title": "Démo",
+  "demoPage.sub": "Explorer une boutique d'exemple à tout moment",
+  "demoPage.text": "Ouvrez le café fictif pour essayer l'application ou la montrer à quelqu'un, sans toucher à vos vrais clients, points ni réglages.",
+  "demoPage.p4": "Revenez à votre application en un geste",
+  "demo.back": "Retour à mon application",
 };

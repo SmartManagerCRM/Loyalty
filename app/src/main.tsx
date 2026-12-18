@@ -24,7 +24,7 @@ function Root() {
   }
   if (!booted) return <div className="splash"><div className="spinner" role="status" aria-label="Loading" /></div>;
   return (
-    <AppProvider svc={booted.svc} license={booted.license} access={booted.access} backups={booted.backups} updates={booted.updates} entry={booted.entry} initialSettings={booted.settings} platform={booted.platform}>
+    <AppProvider svc={booted.svc} license={booted.license} access={booted.access} backups={booted.backups} updates={booted.updates} entry={booted.entry} appVersion={booted.appVersion} hasReal={booted.hasReal} initialSettings={booted.settings} platform={booted.platform}>
       <HashRouter><App /></HashRouter>
     </AppProvider>
   );

@@ -3,13 +3,13 @@ import { Page } from "../../components/Page";
 import { Banner, Button, Card } from "../../components/ui";
 
 export function UpdatePage() {
-  const { updates, updateState: s, t } = useApp();
+  const { updates, updateState: s, t, appVersion } = useApp();
   return (
     <Page title={t("upd.title")} back>
       <div className="stack">
         <Card>
           <div className="stack">
-            <div className="kv"><span className="muted">{t("upd.installed")}</span><strong>v{__APP_VERSION__}</strong></div>
+            <div className="kv"><span className="muted">{t("upd.installed")}</span><strong>v{appVersion}</strong></div>
             {!updates.enabled ? <p className="muted small">{t("upd.notAvailable")}</p> : null}
             {s.available ? (
               <>

@@ -27,6 +27,10 @@ export interface AppValue {
   backupState: BackupUi;
   canWrite: boolean;
   entry: EntryMode;
+  /** version installed on this phone (e.g. 1.0.25) */
+  appVersion: string;
+  /** a real business already exists (so the demo offers "Back to my app" instead of "Start free trial") */
+  hasReal: boolean;
   /** true while the fictional demo shop is open: nothing is ever sent and nothing real is touched */
   demo: boolean;
   /** Opens WhatsApp / SMS / e-mail links; in the demo it only explains that nothing is sent */
@@ -54,7 +58,7 @@ export const useApp = (): AppValue => {
   return v;
 };
 
-export function AppProvider({ svc, license, access, backups, updates, entry, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; backups: BackupManager; updates: UpdateManager; entry: EntryMode; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
+export function AppProvider({ svc, license, access, backups, updates, entry, appVersion, hasReal, initialSettings, platform, children }: { svc: Services; license: LicenseManager; access: AccessRuntime | null; backups: BackupManager; updates: UpdateManager; entry: EntryMode; appVersion: string; hasReal: boolean; initialSettings: SettingsMap; platform: AppValue["platform"]; children: ReactNode }) {
   const [settings, setSettings] = useState(initialSettings);
   const [licenseStatus, setLicenseStatus] = useState(license.status);
   const [updateState, setUpdateState] = useState<UpdateUi>(updates.state);
@@ -106,7 +110,7 @@ export function AppProvider({ svc, license, access, backups, updates, entry, ini
   const value = useMemo<AppValue>(() => {
     const cur: CurrencyConfig = settings.currency;
     return {
-      svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, canWrite: entry === "demo" || licenseStatus.kind === "active" || !!accessState?.decision.granted, entry, demo: entry === "demo", openLink: (url) => (entry === "demo" ? toast(translate(lang, "demo.noSend")) : openExternal(url)), settings, reloadSettings, version, bump, t, lang,
+      svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, canWrite: entry === "demo" || licenseStatus.kind === "active" || !!accessState?.decision.granted, entry, appVersion, hasReal, demo: entry === "demo", openLink: (url) => (entry === "demo" ? toast(translate(lang, "demo.noSend")) : openExternal(url)), settings, reloadSettings, version, bump, t, lang,
       money: (m) => formatMoney(m, cur),
       date: (s, withTime) => (s.length === 10 ? formatYmd(s, settings.locale.dateFormat) : formatInstant(s, settings.locale.dateFormat, withTime)),
       num: formatNumber,
@@ -121,7 +125,7 @@ export function AppProvider({ svc, license, access, backups, updates, entry, ini
       },
       platform,
     };
-  }, [svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform, entry]);
+  }, [svc, license, licenseStatus, access, accessState, updates, updateState, backups, backupState, settings, reloadSettings, version, bump, t, lang, toast, toasts, platform, entry, appVersion, hasReal]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

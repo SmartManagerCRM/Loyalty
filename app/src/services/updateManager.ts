@@ -103,9 +103,9 @@ interface Plugin {
   addListener(ev: "progress", fn: (e: { percent: number }) => void): Promise<PluginListenerHandle>;
 }
 
-export async function createUpdateManager(kv: SecureKV, feedUrl: string): Promise<UpdateManager> {
+export async function createUpdateManager(kv: SecureKV, feedUrl: string, installedBuild = 0): Promise<UpdateManager> {
   let native: NativeUpdater | null = null;
-  let code = 0;
+  const code = installedBuild;
   if (Capacitor.getPlatform() === "android") {
     const p = registerPlugin<Plugin>("AppUpdate");
     native = {
@@ -114,10 +114,6 @@ export async function createUpdateManager(kv: SecureKV, feedUrl: string): Promis
       downloadAndInstall: (o) => p.downloadAndInstall(o),
       onProgress: async (fn) => { const h = await p.addListener("progress", (e) => fn(e.percent)); return () => void h.remove(); },
     };
-    try {
-      const { App } = await import("@capacitor/app");
-      code = Number((await App.getInfo()).build) || 0;
-    } catch { code = 0; }
   }
   return new UpdateManager(kv, code, feedUrl, native);
 }
