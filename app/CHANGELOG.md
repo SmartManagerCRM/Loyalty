@@ -11,3 +11,6 @@
 ## Demo page + correct version (release)
 - More -> Demo: open the sample shop any time; "Back to my app" from the demo.
 - App updates / More / Settings now show the real installed version number.
+
+## Account & plan shows the payment (release)
+- Paid lifetime access is shown with the Dodo payment date; the Upgrade button is off unless an extra feature can be bought.
