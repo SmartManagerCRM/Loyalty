@@ -243,3 +243,11 @@ textarea.input { min-height: 96px; resize: vertical; }
 /* AI assistant button: right corner, stacked just above the add (+) button so they never overlap */
 .fab-assistant { position: fixed; inset-inline-end: 16px; bottom: calc(var(--nav-h) + var(--safe-bottom) + 84px); z-index: 24; width: 48px; height: 48px; border-radius: 16px; background: var(--brand-deep, var(--brand)); color: #fff; border: 0; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(20,107,84,.35); }
 @media print { .fab-assistant { display: none; } }
+
+/* demo mode */
+.demobar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--gold-soft, #f6ecd2); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30; }
+.demobar .menu { position: absolute; inset-inline-end: 0; top: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: grid; min-width: 200px; z-index: 40; overflow: hidden; }
+.demobar .menu button { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border: 0; background: none; text-align: start; font: inherit; cursor: pointer; }
+.demobar .menu button:hover { background: var(--surface-2, rgba(0,0,0,.05)); }
+.demobar .iconbtn { border: 0; background: none; padding: 6px; cursor: pointer; color: inherit; }
+.brandbar .signbtn { margin-inline-start: auto; }

@@ -9,7 +9,7 @@ import { LANGUAGES } from "../../i18n";
 import { sanitizeText } from "../../domain/phone";
 
 export function SettingsPage() {
-  const { svc, settings, t, reloadSettings, toast, fail } = useApp();
+  const { svc, settings, t, reloadSettings, toast, fail, appVersion } = useApp();
   const [name, setName] = useState(settings.business.name);
   const [phone, setPhone] = useState(settings.business.phone);
   const [type, setType] = useState(settings.business.type);
@@ -66,7 +66,7 @@ export function SettingsPage() {
           <TextField label={t("settings.reminderDays")} inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ""))} dir="ltr" />
           <Button write disabled={!days || Number(days) < 1} onClick={() => void save(() => svc.settings.set("backupReminderDays", Number(days)))}>{t("common.save")}</Button>
         </div></Card>
-        <Banner>{t("settings.version", { version: __APP_VERSION__ })}</Banner>
+        <Banner>{t("settings.version", { version: appVersion })}</Banner>
       </div>
     </Page>
   );

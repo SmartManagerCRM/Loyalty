@@ -7,14 +7,14 @@ import { Badge, Banner, Button, Card, Empty, Initials, Sheet, Spinner, TextArea 
 import { BUILT_IN_STATUSES, Channel } from "../../domain/types";
 import { renderTemplate } from "../../domain/templates";
 import { buildChannelLink } from "../../domain/messaging";
-import { copyText, openExternal } from "../../services/files";
+import { copyText } from "../../services/files";
 import { statusLabel } from "../customers/CustomerProfile";
 import { FollowUpSheet } from "../customers/sheets";
 import { buildValues } from "./messaging";
 
 export function RunPage() {
   const { id = "" } = useParams();
-  const { svc, settings, t, reason, date, bump, toast, fail } = useApp();
+  const { svc, settings, t, reason, date, bump, toast, fail, openLink } = useApp();
   const [followFor, setFollowFor] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<{ customerId: string; note: string } | null>(null);
 
@@ -70,7 +70,7 @@ export function RunPage() {
                   {rendered.missing.length ? <p className="err small">{t("run.missing", { fields: rendered.missing.map((x) => t(`placeholder.${x}`)).join(", ") })}</p> : null}
                   <div className="row wrap">
                     <Button sm disabled={blocked} write onClick={() => void prepared(async () => { toast((await copyText(rendered.text)) ? t("run.copied") : t("common.copyFailed")); })}><Copy />{t("common.copy")}</Button>
-                    {link ? <Button sm disabled={blocked} write onClick={() => void prepared(() => openExternal(link.url))}>{channel === "whatsapp" ? <MessageCircle /> : <ExternalLink />}{t(`run.open.${channel}`)}</Button> : null}
+                    {link ? <Button sm disabled={blocked} write onClick={() => void prepared(() => openLink(link.url))}>{channel === "whatsapp" ? <MessageCircle /> : <ExternalLink />}{t(`run.open.${channel}`)}</Button> : null}
                     <Button sm write onClick={() => setFollowFor(m.customerId)}><CalendarPlus />{t("followup.add")}</Button>
                   </div>
                   <div className="row">

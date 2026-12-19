@@ -24,7 +24,7 @@ export interface AccessUi {
   promo: PromoUi;
 }
 
-const K = { inst: "acc.inst", key: "acc.devkey", ent: "acc.ent", token: "acc.token", email: "acc.email", seen: "acc.seen", first: "acc.first", pending: "acc.pending", promoAct: "acc.promo.act", welcome: "acc.promo.welcome." };
+const K = { inst: "acc.inst", key: "acc.devkey", ent: "acc.ent", token: "acc.token", email: "acc.email", seen: "acc.seen", first: "acc.first", pending: "acc.pending", promoAct: "acc.promo.act", welcome: "acc.promo.welcome.", linked: "acc.linked" };
 const MIN_SYNC_GAP = 15 * 60_000;
 
 function randomId(bytes: number): string {
@@ -48,6 +48,7 @@ export class AccessRuntime {
   private installationId = "";
   private deviceKey = "";
   private lastSync = 0;
+  private lastReached = false;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -126,6 +127,7 @@ export class AccessRuntime {
     if (!force && now - this.lastSync < MIN_SYNC_GAP) return;
     this.lastSync = now;
     const r = await this.api.register(this.installationId, this.deviceKey, this.appVersion, this.platform);
+    this.lastReached = r.ok;
     if (r.ok) await this.accept(r.value.raw);
     if (this.ui.plans.length === 0) {
       const p = await this.api.plans();
@@ -148,6 +150,15 @@ export class AccessRuntime {
     if (!this.api.configured || !this.businessIsReady) return;
     const t = await this.token();
     if (!t) { this.set({ promo: { status: null, fetchedAtMono: 0, showWelcome: false } }); return; }
+    if ((await this.kv.get(K.linked)) !== "1") {
+      // The account was verified before this installation existed (first-launch gate): attach it, exactly like "Restore purchase" does.
+      const l = await this.api.restorePurchase(t, this.installationId);
+      if (!l.ok) {
+        if (l.error === "unauthorized") { await this.kv.set(K.token, ""); await this.kv.set(K.email, ""); await this.recompute(); }
+        return;
+      }
+      await this.accept(l.value.raw); await this.kv.set(K.linked, "1");
+    }
     const first = (await this.kv.get(K.promoAct)) !== "1";
     const r = first ? await this.api.activatePromotion(t, this.installationId) : await this.api.promotionStatus(t);
     if (!r.ok) {
@@ -173,6 +184,15 @@ export class AccessRuntime {
   remainingMs(): number {
     const p = this.ui.promo, o = p.status?.offer;
     return o ? Math.max(0, o.expiresAtMs - (p.status!.serverNowMs + Math.max(0, this.monoFn() - p.fetchedAtMono))) : 0;
+  }
+
+  /**
+   * Pulls the latest signed entitlement now (Account and License pages: on open and from their Refresh button), so a license SmartManager
+   * activated for the signed-in e-mail (admin panel or website payment) shows without waiting for the next app start. Returns false offline.
+   */
+  async refreshStatus(): Promise<boolean> {
+    this.busy(true);
+    try { await this.sync(true); return this.lastReached; } catch { return false; } finally { this.busy(false); }
   }
 
   async onResume(): Promise<void> {
@@ -213,7 +233,7 @@ export class AccessRuntime {
     if (r.ok) {
       await this.kv.set(K.token, r.value.token);
       await this.kv.set(K.email, r.value.email);
-      await this.kv.set(K.promoAct, ""); // the server linked this installation: tell it about the business next
+      await this.kv.set(K.linked, "1"); await this.kv.set(K.promoAct, ""); // the server linked this installation: tell it about the business next
       // Signing in only attaches the purchase side; local business data is never touched or replaced.
       this.set({ codeSent: false, message: "signed_in" });
       await this.sync(true);
@@ -227,7 +247,7 @@ export class AccessRuntime {
     if (t) await this.api.signOut(t);
     await this.kv.set(K.token, "");
     await this.kv.set(K.email, "");
-    await this.kv.set(K.promoAct, "");
+    await this.kv.set(K.promoAct, ""); await this.kv.set(K.linked, "");
     this.set({ promo: { status: null, fetchedAtMono: 0, showWelcome: false } });
     await this.recompute();
     this.say("signed_out");

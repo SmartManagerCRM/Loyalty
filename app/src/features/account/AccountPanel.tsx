@@ -5,6 +5,7 @@ import { Banner, Button, Card, TextField } from "../../components/ui";
 import { openExternal } from "../../services/files";
 import type { PlanInfo } from "../../services/accessApi";
 import { formatMinor } from "../../domain/promo";
+import { ownsLifetime, purchasablePlans } from "../../domain/ownership";
 
 export function formatPrice(p: PlanInfo, lang: string): string {
   try {
@@ -21,6 +22,8 @@ export function AccountPanel({ showPlans = true }: { showPlans?: boolean }) {
   const [code, setCode] = useState("");
   if (!access || !s) return null;
   const lang = settings.locale.language;
+  const owned = ownsLifetime(s.entitlement);
+  const plans = purchasablePlans(s.plans, s.entitlement);
   const msgTone = s.message === "signed_in" || s.message === "payment_confirmed" || s.message === "restored" || s.message === "code_sent" || s.message === "signed_out" ? "ok" : s.message === "payment_pending" ? "info" : "warn";
 
   return (
@@ -31,9 +34,15 @@ export function AccountPanel({ showPlans = true }: { showPlans?: boolean }) {
         <Card>
           <div className="stack">
             <h3>{t("acc.plansTitle")}</h3>
-            <p className="muted small">{t("acc.plansText")}</p>
-            {s.plans.length === 0 ? <p className="muted small">{t("acc.noPlans")}</p> : null}
-            {s.plans.map((p) => (
+            {!owned ? <p className="muted small">{t("acc.plansText")}</p> : null}
+            {owned && plans.length === 0 ? (
+              <>
+                <Button variant="primary" disabled><Check size={16} /> {t("acc.nothingToUpgrade")}</Button>
+                <p className="small muted">{t("acc.nothingNote")}</p>
+              </>
+            ) : null}
+            {!owned && plans.length === 0 ? <p className="muted small">{t("acc.noPlans")}</p> : null}
+            {plans.map((p) => (
               <div key={p.id} className="row between wrap" style={{ gap: 8 }}>
                 <div>
                   <strong>{p.name}</strong>
@@ -50,7 +59,7 @@ export function AccountPanel({ showPlans = true }: { showPlans?: boolean }) {
                 })()}
               </div>
             ))}
-            {!s.email && s.plans.length > 0 ? <p className="small muted">{t("acc.signInToBuy")}</p> : null}
+            {!s.email && plans.length > 0 ? <p className="small muted">{t("acc.signInToBuy")}</p> : null}
             {s.pendingPayment ? <Banner tone="info">{t("acc.msg.payment_pending")}</Banner> : null}
           </div>
         </Card>

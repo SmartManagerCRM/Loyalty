@@ -8,6 +8,7 @@ import { AccessEntitlement, decideAccess, derToRaw, loadAccessKeys, provisionalE
 import { AccessApi } from "../services/accessApi";
 import { AccessRuntime } from "../services/accessRuntime";
 import { createMemoryKV } from "../services/secureStorage";
+import { EmailGate } from "../services/emailGate";
 
 const PRODUCT = "smartmanager.loyalty";
 
@@ -205,6 +206,29 @@ describe("access runtime (trial, sign-in by e-mail code, Dodo checkout, restore)
     const p = provisionalEntitlement(PRODUCT, "i1", NOW0);
     expect(decideAccess(p, NOW0 + 8 * DAY, null).granted).toBe(false);
   });
+  it("a license granted by SmartManager's admin (manual, by e-mail) reaches the phone on refresh and is withdrawn when revoked", async () => {
+    const { w, rt, online } = await setup();
+    await rt.start(); await rt.sync(true);
+    await rt.requestCode("owner@shop.example"); w.now += 61_000;
+    await rt.verifyCode("owner@shop.example", w.mails.at(-1).code);
+    expect(rt.state.decision.state).toBe("trial");
+    // the website admin grants a lifetime license for that e-mail (what Admin → Licenses does through the activation service)
+    const g = await w.req("POST", "/admin/api/grant", { admin: true, body: { email: "owner@shop.example", productId: PRODUCT, mode: "lifetime", note: "Website license test" } });
+    expect(g.status).toBe(200);
+    const granted = await w.json(g);
+    expect(await rt.refreshStatus()).toBe(true);
+    expect(rt.state.decision).toMatchObject({ granted: true, state: "full" });
+    expect(rt.state.entitlement.source).toBe("manual");
+    // revoke -> the next refresh withdraws it
+    expect((await w.req("POST", `/admin/api/entitlements/${granted.entitlementId}/revoke`, { admin: true, body: { note: "revoked" } })).status).toBe(200);
+    expect(await rt.refreshStatus()).toBe(true);
+    expect(rt.state.decision.granted).toBe(false);
+    // offline: refreshStatus reports failure and keeps what it has
+    online.value = false;
+    expect(await rt.refreshStatus()).toBe(false);
+    expect(rt.state.busy).toBe(false);
+    rt.stop();
+  });
 });
 
 // ------------------------------------------------------------------------------------------------ welcome offer (centralized promotions engine)
@@ -295,5 +319,41 @@ describe("welcome offer in the Loyalty app", () => {
     await rt.upgrade("loyalty-lifetime", () => undefined);
     expect(w.checkouts.at(-1).discount_codes).toBeUndefined();
     rt.stop();
+  });
+});
+
+describe("first-launch e-mail gate", () => {
+  it("verifies the e-mail without registering an installation or starting a trial; the offer starts only when the business starts", async () => {
+    const { w, api, kv, keys } = await setup();
+    await welcomeOffer(w); w.now += 1000;
+    const gate = new EmailGate(api, kv, () => "fr");
+    expect(await gate.isVerified()).toBe(false);
+    await gate.requestCode("not-an-email"); expect(gate.state.error).toBe("bad_email");
+    await gate.requestCode("new@shop.example"); expect(gate.state.codeSent).toBe(true);
+    w.now += 61_000;
+    await gate.verify("000000", false); expect(gate.state.error).toBe("invalid_code"); expect(await gate.isVerified()).toBe(false);
+    await gate.verify(w.mails.at(-1).code, false);
+    expect(await gate.isVerified()).toBe(true);
+    expect(w.db.raw.prepare("SELECT COUNT(*) AS n FROM installations").get().n).toBe(0);       // no installation, no trial, no user in the admin
+    expect(w.db.raw.prepare("SELECT COUNT(*) AS n FROM trials").get().n).toBe(0);
+    expect(w.db.raw.prepare("SELECT COUNT(*) AS n FROM promotion_entitlements").get().n).toBe(0); // the countdown has not started
+    expect(w.db.raw.prepare("SELECT lang, marketing_optin FROM customers").get()).toEqual({ lang: "fr", marketing_optin: 0 }); // consent is never assumed
+    // the owner then starts the business: the account runtime finds the verified session, links this installation and activates the offer
+    const rt = new AccessRuntime(new AccessApi("https://act.test", PRODUCT, keys, fetchVia(w), 5000), kv, keys, PRODUCT, "1.1.0", "android", () => w.now, 7, 10);
+    await rt.start(); await rt.sync(true);
+    expect(rt.state.email).toBe("new@shop.example");
+    expect(rt.state.promo.status).toBeNull();                 // still nothing until the business is set up
+    await rt.businessReady();
+    expect(rt.state.promo.status!.offer!.percent).toBe(20); expect(rt.state.promo.showWelcome).toBe(true);
+    expect(w.db.raw.prepare("SELECT COUNT(*) AS n FROM installations WHERE customer_id IS NOT NULL").get().n).toBe(1);
+    rt.stop();
+  });
+
+  it("promotional e-mail consent is recorded only when the user ticks it", async () => {
+    const { w, api, kv } = await setup();
+    const gate = new EmailGate(api, kv, () => "ar");
+    await gate.requestCode("opt@shop.example"); w.now += 61_000;
+    await gate.verify(w.mails.at(-1).code, true);
+    expect(w.db.raw.prepare("SELECT marketing_optin AS m, lang FROM customers").get()).toEqual({ m: 1, lang: "ar" });
   });
 });

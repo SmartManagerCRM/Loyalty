@@ -1,14 +1,17 @@
-import { useState } from "react";
-import { Copy, FileUp, KeyRound, Share2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Copy, FileUp, KeyRound, RefreshCw, Share2 } from "lucide-react";
 import { useApp } from "../../app/AppContext";
 import { Page } from "../../components/Page";
-import { Banner, Button, Card, TextArea, TextField } from "../../components/ui";
+import { Badge, Banner, Button, Card, TextArea, TextField } from "../../components/ui";
 import { copyText, pickTextFile, saveAndShare } from "../../services/files";
 import { DomainError } from "../../database/db";
 import { MAX_CLOCK_REVIEWS } from "../../services/licensing";
 
 export function LicensePage() {
-  const { license, licenseStatus: s, t, date, toast, fail, num } = useApp();
+  const { license, licenseStatus: s, t, date, toast, fail, num, access, accessState: a } = useApp();
+  // The account plan (trial / paid / activated by SmartManager) also licenses the app: it is shown here too and refreshed when the page opens.
+  useEffect(() => { void access?.sync(true).catch(() => undefined); }, [access]);
+  const planGranted = !!a?.decision.granted;
   const [ref, setRef] = useState("");
   const [paste, setPaste] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -26,10 +29,29 @@ export function LicensePage() {
   return (
     <Page title={t("more.license")} back>
       <div className="stack-lg">
-        <Banner tone={s.kind === "active" ? "ok" : s.kind === "expired" ? "danger" : "warn"}>
-          <strong>{t(`license.status.${s.kind}`)}</strong>
-          <div className="small">{t(`license.explain.${s.kind}`)}</div>
-        </Banner>
+        {access && a ? (
+          <Card>
+            <div className="stack">
+              <div className="row between"><h3>{t("license.planTitle")}</h3><Badge tone={a.decision.granted ? (a.decision.state === "trial" ? "info" : "brand") : "danger"}>{t(`acc.state.${a.decision.state}`)}</Badge></div>
+              {a.decision.expiresAtMs && a.decision.state !== "full" ? <p className="small">{t(a.decision.granted ? "acc.until" : "acc.endedOn", { date: date(new Date(a.decision.expiresAtMs).toISOString(), false) })}</p> : null}
+              {a.email ? <p className="small muted">{t("acc.signedInAs", { email: a.email })}</p> : <p className="small muted">{t("acc.signInToUnlock")}</p>}
+              {a.entitlement?.source === "manual" ? <p className="small muted">{t("acc.activatedBySm")}</p> : null}
+              <Button busy={a.busy} onClick={async () => toast(t((await access.refreshStatus()) ? "acc.refreshed" : "acc.refreshFailed"))}><RefreshCw size={16} /> {t("acc.refresh")}</Button>
+            </div>
+          </Card>
+        ) : null}
+        {s.kind !== "active" && planGranted ? (
+          // The account plan already licenses the app: never show the offline-license "Not activated / Import a license" prompt next to it.
+          <Banner tone="ok">
+            <strong>{t("license.viaAccount.title")}</strong>
+            <div className="small">{t("license.viaAccount.text")}</div>
+          </Banner>
+        ) : (
+          <Banner tone={s.kind === "active" ? "ok" : s.kind === "expired" ? "danger" : "warn"}>
+            <strong>{t(`license.status.${s.kind}`)}</strong>
+            <div className="small">{t(`license.explain.${s.kind}`)}</div>
+          </Banner>
+        )}
         {p ? (
           <Card>
             <div className="kv"><span className="muted">{t("license.type")}</span><strong>{t(`license.type.${p.licenseType}`)}</strong></div>
@@ -49,7 +71,7 @@ export function LicensePage() {
         <Banner>{t("license.dataSafe")}</Banner>
 
         <Card><div className="stack">
-          <h3><KeyRound size={18} style={{ verticalAlign: "-3px" }} /> {t("license.renew")}</h3>
+          <h3><KeyRound size={18} style={{ verticalAlign: "-3px" }} /> {t(s.kind !== "active" && planGranted ? "license.offlineOptional" : "license.renew")}</h3>
           <p className="muted small">{t("license.renewText")}</p>
           <div><div className="small muted">{t("activation.deviceCode")}</div><div className="mono strong ltr" data-testid="device-code">{license.fingerprint}</div></div>
           <TextField label={t("activation.reference")} value={ref} onChange={(e) => setRef(e.target.value)} maxLength={120} />

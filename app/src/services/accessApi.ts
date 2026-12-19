@@ -112,6 +112,18 @@ export class AccessApi {
     return { ok: true, value: { token: r.value.sessionToken, email: acct.email, accountId: acct.id, entitlement: await this.entitlementFrom(r.value, installationId) } };
   }
 
+  /**
+   * Verifies the e-mail code WITHOUT an installation (first-launch gate): confirming an address must not start the trial or count as a business.
+   * The session is stored where normal sign-in keeps it; the installation is linked later, when the owner starts the business.
+   */
+  async verifyEmail(email: string, code: string, opts: { marketingOptIn?: boolean; language?: string } = {}): Promise<ApiResult<{ token: string; email: string; accountId: string }>> {
+    const r = await this.call("POST", "/v1/auth/otp/verify", { email, code, ...(typeof opts.marketingOptIn === "boolean" ? { marketingOptIn: opts.marketingOptIn } : {}), ...(opts.language ? { language: opts.language } : {}) });
+    if (!r.ok) return r;
+    const acct = r.value.account as { id?: string; email?: string } | undefined;
+    if (typeof r.value.sessionToken !== "string" || !acct?.id || !acct.email) return { ok: false, error: "server" };
+    return { ok: true, value: { token: r.value.sessionToken, email: acct.email, accountId: acct.id } };
+  }
+
   /** The customer's current offer (server-side countdown), or none. */
   async promotionStatus(token: string): Promise<ApiResult<PromoStatus>> {
     const r = await this.call("GET", `/v1/promotions/status?productId=${encodeURIComponent(this.productId)}`, undefined, token);

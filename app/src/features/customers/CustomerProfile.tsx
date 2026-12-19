@@ -7,7 +7,6 @@ import { Badge, Banner, Button, Card, ConfirmSheet, Empty, IconButton, Spinner, 
 import { BAND_TONE } from "./CustomersPage";
 import { AdjustSheet, FollowUpSheet, PurchaseSheet, RedeemSheet } from "./sheets";
 import { buildChannelLink } from "../../domain/messaging";
-import { openExternal } from "../../services/files";
 import { ACTION_TYPES } from "../../domain/types";
 import { evaluateEligibility } from "../../domain/scoring";
 import { localDate } from "../../domain/dates";
@@ -16,7 +15,7 @@ type Tab = "overview" | "purchases" | "points" | "activity";
 
 export function CustomerProfilePage() {
   const { id = "" } = useParams();
-  const { svc, settings, t, num, money, date, reason, bump, fail, toast } = useApp();
+  const { svc, settings, t, num, money, date, reason, bump, fail, toast, openLink } = useApp();
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>("overview");
   const [sheet, setSheet] = useState<null | "purchase" | "redeem" | "adjust" | "followup" | "archive" | "delete">(null);
@@ -43,7 +42,7 @@ export function CustomerProfilePage() {
   const eligible = i ? ACTION_TYPES.filter((a) => a !== "custom").map((a) => ({ a, cand: evaluateEligibility(a, i, settings.scoring) })).filter((x) => x.cand) : [];
   const contact = (ch: "whatsapp" | "sms" | "call" | "email") => {
     const l = buildChannelLink(ch, c, "", "");
-    if (l) openExternal(ch === "whatsapp" ? `https://wa.me/${c.phoneNorm}` : l.url);
+    if (l) openLink(ch === "whatsapp" ? `https://wa.me/${c.phoneNorm}` : l.url);
   };
   const done = () => { bump(); };
 

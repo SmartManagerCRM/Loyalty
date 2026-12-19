@@ -24,18 +24,20 @@ import { BackupPage } from "../features/settings/BackupPage";
 import { LicensePage } from "../features/settings/LicensePage";
 import { PrivacyPage } from "../features/settings/PrivacyPage";
 import { ActivationScreen } from "../features/licensing/ActivationScreen";
+import { DemoPage } from "../features/settings/DemoPage";
 import { UpdatePage } from "../features/settings/UpdatePage";
 import { UpdateActions } from "../features/settings/UpdatePage";
 import { AccountPage } from "../features/account/AccountPage";
 import { AccessGate } from "../features/account/AccessGate";
 import { AssistantButton } from "../features/assistant/AssistantSheet";
+import { WelcomeScreen } from "../features/welcome/WelcomeScreen";
+import { DemoBar } from "../features/welcome/DemoBar";
 import { SetupWizard } from "../features/setup/SetupWizard";
-import { EmailGate } from "../features/account/EmailGate";
 import { PromoBanner, PromoWelcome } from "../features/promo/Promo";
 
 function LicenseBanner() {
-  const { licenseStatus: s, accessState, t, date } = useApp();
-  if (s.kind === "active") return null;
+  const { licenseStatus: s, accessState, t, date, demo } = useApp();
+  if (s.kind === "active" || demo) return null;
   // A running trial / paid access is shown by TrialBanner instead; the offline-license prompt would be confusing next to it.
   if (accessState?.decision.granted) return null;
   const exp = s.payload?.expiresAt;
@@ -79,8 +81,8 @@ function UpdateDialog() {
 }
 
 function TrialBanner() {
-  const { accessState: s, licenseStatus, t, date } = useApp();
-  if (!s || licenseStatus.kind === "active") return null;
+  const { accessState: s, licenseStatus, t, date, demo } = useApp();
+  if (demo || !s || licenseStatus.kind === "active") return null;
   const d = s.decision;
   if (d.reminder === "none" && d.granted) return null;
   if (!d.granted && d.state === "none") return null;
@@ -123,12 +125,12 @@ function Shell() {
   ];
   return (
     <div className="app" key={lang}>
+      <DemoBar />
       <LicenseBanner />
       <TrialBanner />
       <PromoBanner />
       <PromoWelcome />
       <UpdateBanner />
-      <UpdateDialog />
       <Routes>
         <Route path="/today" element={<TodayPage />} />
         <Route path="/customers" element={<CustomersPage />} />
@@ -148,6 +150,7 @@ function Shell() {
         <Route path="/settings/rules" element={<RulesPage />} />
         <Route path="/settings/templates" element={<TemplatesPage />} />
         <Route path="/settings/backup" element={<BackupPage />} />
+        <Route path="/settings/demo" element={<DemoPage />} />
         <Route path="/settings/updates" element={<UpdatePage />} />
         <Route path="/settings/account" element={<AccountPage />} />
         <Route path="/settings/license" element={<LicensePage />} />
@@ -167,13 +170,15 @@ function Shell() {
   );
 }
 
-export function App() {
-  const { licenseStatus, settings, access, accessState } = useApp();
+function AppInner() {
+  const { licenseStatus, settings, access, accessState, entry } = useApp();
   const [view, setView] = useState<"gate" | "license" | "readonly">("gate");
   const licenseBlocked = licenseStatus.kind === "unlicensed" || licenseStatus.kind === "invalid";
   const granted = !!accessState?.decision.granted;
   const canWrite = licenseStatus.kind === "active" || granted;
 
+  if (entry === "welcome") return <><WelcomeScreen /><Toasts /></>;
+  if (entry === "demo") return <Shell />; // the demo is its own isolated shop: no license / account gate
   // Offline license is always the first priority; the account/trial gate only exists when a backend is configured.
   if (licenseBlocked && !granted) {
     if (!access || !accessState || view === "license") return <><ActivationScreen onBack={access ? () => setView("gate") : undefined} /><Toasts /></>;
@@ -181,9 +186,12 @@ export function App() {
     return <><AccessGate onLicense={() => setView("license")} onReadOnly={() => setView("readonly")} canReadOnly={settings.setupComplete} /><Toasts /></>;
   }
   if (!settings.setupComplete) {
-    // New installs verify an e-mail first (existing, already configured installs are never asked). Needs the backend; builds without one skip it.
-    if (access && accessState?.ready && !accessState.email && licenseStatus.kind !== "active") return <><EmailGate /><Toasts /></>;
     return canWrite ? <><SetupWizard /><Toasts /></> : <><ActivationScreen /><Toasts /></>;
   }
   return <Shell />;
+}
+
+/** The update pop-up lives above every screen (welcome, demo, activation gate, main app) so it always appears a few seconds after opening. */
+export function App() {
+  return <><AppInner /><UpdateDialog /></>;
 }
