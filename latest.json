@@ -1,0 +1,8 @@
+{
+  "versionCode": 31,
+  "versionName": "1.0.31",
+  "sha256": "fec266e6b4caed545fa6c66ed9bf599820b7a9f86e5bfd7ac529bec16b3fb211",
+  "sizeBytes": 15969213,
+  "notes": "New visitors verify their email with a one-time code before they explore the demo or start their business, then choose. When the real business is set up, a welcome offer (managed centrally from the SmartManager admin, initially 20% off for 72 hours) starts counting on the server: a welcome screen, a countdown banner and the discounted price on the upgrade button. Existing customers are not asked to register again and the seven-day trial is unchanged. The shared activation backend now includes th",
+  "apkUrl": "https://raw.githubusercontent.com/SmartManagerCRM/Loyalty/ci-release/SmartManagerLoyalty.apk"
+}
