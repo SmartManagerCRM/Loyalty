@@ -1,10 +1,13 @@
 import { AccessDecision, AccessEntitlement, AccessKey, decideAccess, provisionalEntitlement, verifyEntitlement } from "../domain/access";
-import type { AccessApi, AccessApiError, PlanInfo } from "./accessApi";
+import type { AccessApi, AccessApiError, PlanInfo, PromoStatus } from "./accessApi";
 import type { SecureKV } from "./licensing";
 
 export type AccessMessage =
   | "code_sent" | "signed_in" | "signed_out" | "code_invalid" | "bad_email" | "too_soon" | "network" | "payment_confirmed" | "payment_pending"
   | "payment_failed" | "restored" | "not_signed_in" | "payments_unavailable" | "email_unavailable" | "error";
+
+/** The customer's welcome offer. [fetchedAtMono] is performance.now() at the fetch: the countdown never trusts the phone's date. */
+export interface PromoUi { status: PromoStatus | null; fetchedAtMono: number; showWelcome: boolean }
 
 export interface AccessUi {
   ready: boolean;
@@ -18,9 +21,10 @@ export interface AccessUi {
   plans: PlanInfo[];
   message: AccessMessage | null;
   pendingPayment: string | null;
+  promo: PromoUi;
 }
 
-const K = { inst: "acc.inst", key: "acc.devkey", ent: "acc.ent", token: "acc.token", email: "acc.email", seen: "acc.seen", first: "acc.first", pending: "acc.pending" };
+const K = { inst: "acc.inst", key: "acc.devkey", ent: "acc.ent", token: "acc.token", email: "acc.email", seen: "acc.seen", first: "acc.first", pending: "acc.pending", promoAct: "acc.promo.act", welcome: "acc.promo.welcome." };
 const MIN_SYNC_GAP = 15 * 60_000;
 
 function randomId(bytes: number): string {
@@ -37,7 +41,9 @@ function randomId(bytes: number): string {
 export class AccessRuntime {
   private ui: AccessUi = {
     ready: false, decision: decideAccess(null, 0, null), entitlement: null, provisional: true, email: null, busy: false, codeSent: false, plans: [], message: null, pendingPayment: null,
+    promo: { status: null, fetchedAtMono: 0, showWelcome: false },
   };
+  private businessIsReady = false;
   private listeners = new Set<(s: AccessUi) => void>();
   private installationId = "";
   private deviceKey = "";
@@ -54,6 +60,7 @@ export class AccessRuntime {
     private readonly nowFn: () => number = Date.now,
     private readonly provisionalDays = 7,
     private readonly pollGapMs = 5_000,
+    private readonly monoFn: () => number = () => performance.now(),
   ) {}
 
   get state(): AccessUi {
@@ -124,6 +131,48 @@ export class AccessRuntime {
       const p = await this.api.plans();
       if (p.ok) this.set({ plans: p.value });
     }
+    if (r.ok) await this.syncPromo().catch(() => undefined); // offers are optional: never break the trial / entitlement sync
+  }
+
+  /** The business is set up and running: from now on the welcome offer may start (it never starts before this, e.g. while only the e-mail is being verified). */
+  async businessReady(): Promise<void> {
+    this.businessIsReady = true;
+    await this.syncPromo().catch(() => undefined);
+  }
+
+  /**
+   * Welcome offer: needs a signed-in account whose installation the server linked (sign-in links it). The first time after the business is ready the server is told
+   * (that is when the countdown starts, on the server's clock); afterwards the status is just refreshed.
+   */
+  private async syncPromo(): Promise<void> {
+    if (!this.api.configured || !this.businessIsReady) return;
+    const t = await this.token();
+    if (!t) { this.set({ promo: { status: null, fetchedAtMono: 0, showWelcome: false } }); return; }
+    const first = (await this.kv.get(K.promoAct)) !== "1";
+    const r = first ? await this.api.activatePromotion(t, this.installationId) : await this.api.promotionStatus(t);
+    if (!r.ok) {
+      if (r.error === "unauthorized") { await this.kv.set(K.token, ""); await this.kv.set(K.email, ""); await this.recompute(); this.set({ promo: { status: null, fetchedAtMono: 0, showWelcome: false } }); }
+      return;
+    }
+    if (first) await this.kv.set(K.promoAct, "1");
+    const offer = r.value.offer;
+    const seen = offer ? (await this.kv.get(K.welcome + offer.entitlementId)) === "1" : true;
+    this.set({ promo: { status: r.value, fetchedAtMono: this.monoFn(), showWelcome: !!offer && !seen } });
+  }
+
+  /** The welcome pop-up is shown once per offer; dismissing it never affects eligibility. */
+  async dismissWelcome(): Promise<void> {
+    const offer = this.ui.promo.status?.offer;
+    if (offer) await this.kv.set(K.welcome + offer.entitlementId, "1");
+    this.set({ promo: { ...this.ui.promo, showWelcome: false } });
+  }
+  showWelcomeAgain(): void {
+    if (this.ui.promo.status?.offer) this.set({ promo: { ...this.ui.promo, showWelcome: true } });
+  }
+  /** Remaining time of the current offer in ms (0 when none), from the monotonic clock. */
+  remainingMs(): number {
+    const p = this.ui.promo, o = p.status?.offer;
+    return o ? Math.max(0, o.expiresAtMs - (p.status!.serverNowMs + Math.max(0, this.monoFn() - p.fetchedAtMono))) : 0;
   }
 
   async onResume(): Promise<void> {
@@ -158,12 +207,13 @@ export class AccessRuntime {
     this.busy(false);
   }
 
-  async verifyCode(email: string, code: string): Promise<void> {
+  async verifyCode(email: string, code: string, opts: { marketingOptIn?: boolean; language?: string } = {}): Promise<void> {
     this.busy(true);
-    const r = await this.api.verifyCode(email.trim(), code.trim(), this.installationId, this.deviceKey);
+    const r = await this.api.verifyCode(email.trim(), code.trim(), this.installationId, this.deviceKey, opts);
     if (r.ok) {
       await this.kv.set(K.token, r.value.token);
       await this.kv.set(K.email, r.value.email);
+      await this.kv.set(K.promoAct, ""); // the server linked this installation: tell it about the business next
       // Signing in only attaches the purchase side; local business data is never touched or replaced.
       this.set({ codeSent: false, message: "signed_in" });
       await this.sync(true);
@@ -177,6 +227,8 @@ export class AccessRuntime {
     if (t) await this.api.signOut(t);
     await this.kv.set(K.token, "");
     await this.kv.set(K.email, "");
+    await this.kv.set(K.promoAct, "");
+    this.set({ promo: { status: null, fetchedAtMono: 0, showWelcome: false } });
     await this.recompute();
     this.say("signed_out");
   }

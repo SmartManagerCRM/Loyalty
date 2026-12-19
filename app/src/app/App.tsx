@@ -30,6 +30,8 @@ import { AccountPage } from "../features/account/AccountPage";
 import { AccessGate } from "../features/account/AccessGate";
 import { AssistantButton } from "../features/assistant/AssistantSheet";
 import { SetupWizard } from "../features/setup/SetupWizard";
+import { EmailGate } from "../features/account/EmailGate";
+import { PromoBanner, PromoWelcome } from "../features/promo/Promo";
 
 function LicenseBanner() {
   const { licenseStatus: s, accessState, t, date } = useApp();
@@ -95,8 +97,10 @@ function TrialBanner() {
 }
 
 function Shell() {
-  const { t, lang } = useApp();
+  const { t, lang, access } = useApp();
   const nav = useNavigate();
+  // The business is set up: from now on the welcome offer may start (never earlier).
+  useEffect(() => { void access?.businessReady(); }, [access]);
   const loc = useLocation();
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -121,6 +125,8 @@ function Shell() {
     <div className="app" key={lang}>
       <LicenseBanner />
       <TrialBanner />
+      <PromoBanner />
+      <PromoWelcome />
       <UpdateBanner />
       <UpdateDialog />
       <Routes>
@@ -175,6 +181,8 @@ export function App() {
     return <><AccessGate onLicense={() => setView("license")} onReadOnly={() => setView("readonly")} canReadOnly={settings.setupComplete} /><Toasts /></>;
   }
   if (!settings.setupComplete) {
+    // New installs verify an e-mail first (existing, already configured installs are never asked). Needs the backend; builds without one skip it.
+    if (access && accessState?.ready && !accessState.email && licenseStatus.kind !== "active") return <><EmailGate /><Toasts /></>;
     return canWrite ? <><SetupWizard /><Toasts /></> : <><ActivationScreen /><Toasts /></>;
   }
   return <Shell />;

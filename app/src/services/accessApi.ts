@@ -10,6 +10,28 @@ export interface CheckoutInfo { paymentRef: string; checkoutUrl: string }
 export interface AccessSession { token: string; email: string; accountId: string; entitlement: { value: AccessEntitlement; raw: string } | null }
 export type SignedEntitlement = { value: AccessEntitlement; raw: string };
 
+/** One plan of the customer's welcome offer: regular price, the server-computed discount and the price the checkout will charge. */
+export interface PromoPlan { planId: string; name: string; type: string; listPriceMinor: number; discountMinor: number; finalPriceMinor: number; currency: string }
+export interface PromoOffer { entitlementId: string; name: string; percent: number | null; activatedAtMs: number; expiresAtMs: number; plans: PromoPlan[] }
+/** Times come from the SERVER; the app turns them into a remaining time with its monotonic clock (see domain/promo.ts). */
+export interface PromoStatus { serverNowMs: number; offer: PromoOffer | null; firstActivation: boolean }
+
+export function parsePromoStatus(o: Record<string, unknown>): PromoStatus | null {
+  const now = Number(o.serverNow);
+  if (!Number.isFinite(now)) return null;
+  const p = o.promotion as Record<string, unknown> | null | undefined;
+  if (!p) return { serverNowMs: now, offer: null, firstActivation: o.firstActivation === true };
+  const plans = Array.isArray(p.plans) ? (p.plans as Record<string, unknown>[]) : [];
+  return {
+    serverNowMs: now, firstActivation: o.firstActivation === true,
+    offer: {
+      entitlementId: String(p.entitlementId), name: String(p.name ?? ""), percent: typeof p.percent === "number" ? p.percent : null,
+      activatedAtMs: Number(p.activatedAt), expiresAtMs: Number(p.expiresAt),
+      plans: plans.map((x) => ({ planId: String(x.planId), name: String(x.name ?? ""), type: String(x.type ?? ""), listPriceMinor: Number(x.listPriceMinor), discountMinor: Number(x.discountMinor), finalPriceMinor: Number(x.finalPriceMinor), currency: String(x.currency) })),
+    },
+  };
+}
+
 const ERRORS: Record<string, AccessApiError> = {
   unauthorized: "unauthorized", invalid_code: "invalid_code", bad_email: "bad_email", rate_limited: "rate_limited", too_soon: "too_soon",
   payments_not_configured: "payments_not_configured", email_not_configured: "email_not_configured", checkout_failed: "payments_not_configured",
@@ -81,12 +103,29 @@ export class AccessApi {
     return r.ok ? { ok: true, value: true } : r;
   }
 
-  async verifyCode(email: string, code: string, installationId: string, deviceKey: string): Promise<ApiResult<AccessSession>> {
-    const r = await this.call("POST", "/v1/auth/otp/verify", { email, code, installationId, deviceKey });
+  /** [opts.marketingOptIn] is the user's explicit consent for promotional e-mails (never pre-ticked); [opts.language] picks their language. */
+  async verifyCode(email: string, code: string, installationId: string, deviceKey: string, opts: { marketingOptIn?: boolean; language?: string } = {}): Promise<ApiResult<AccessSession>> {
+    const r = await this.call("POST", "/v1/auth/otp/verify", { email, code, installationId, deviceKey, ...(typeof opts.marketingOptIn === "boolean" ? { marketingOptIn: opts.marketingOptIn } : {}), ...(opts.language ? { language: opts.language } : {}) });
     if (!r.ok) return r;
     const acct = r.value.account as { id?: string; email?: string } | undefined;
     if (typeof r.value.sessionToken !== "string" || !acct?.id || !acct.email) return { ok: false, error: "server" };
     return { ok: true, value: { token: r.value.sessionToken, email: acct.email, accountId: acct.id, entitlement: await this.entitlementFrom(r.value, installationId) } };
+  }
+
+  /** The customer's current offer (server-side countdown), or none. */
+  async promotionStatus(token: string): Promise<ApiResult<PromoStatus>> {
+    const r = await this.call("GET", `/v1/promotions/status?productId=${encodeURIComponent(this.productId)}`, undefined, token);
+    if (!r.ok) return r;
+    const s = parsePromoStatus(r.value);
+    return s ? { ok: true, value: s } : { ok: false, error: "server" };
+  }
+
+  /** Tells the server the real business is set up and its trial is running: the welcome offer countdown starts then (once per account, on the server's clock). */
+  async activatePromotion(token: string, installationId: string): Promise<ApiResult<PromoStatus>> {
+    const r = await this.call("POST", "/v1/promotions/activate", { productId: this.productId, installationId }, token);
+    if (!r.ok) return r;
+    const s = parsePromoStatus(r.value);
+    return s ? { ok: true, value: s } : { ok: false, error: "server" };
   }
 
   async signOut(token: string): Promise<ApiResult<true>> {

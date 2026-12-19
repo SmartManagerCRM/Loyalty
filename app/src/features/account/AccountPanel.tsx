@@ -4,6 +4,7 @@ import { useApp } from "../../app/AppContext";
 import { Banner, Button, Card, TextField } from "../../components/ui";
 import { openExternal } from "../../services/files";
 import type { PlanInfo } from "../../services/accessApi";
+import { formatMinor } from "../../domain/promo";
 
 export function formatPrice(p: PlanInfo, lang: string): string {
   try {
@@ -38,9 +39,15 @@ export function AccountPanel({ showPlans = true }: { showPlans?: boolean }) {
                   <strong>{p.name}</strong>
                   <div className="small muted">{p.type === "lifetime" ? t("acc.oneTime") : p.durationDays ? t("acc.forDays", { n: p.durationDays }) : ""}</div>
                 </div>
-                <Button variant="primary" busy={s.busy} disabled={!s.email} onClick={() => void access.upgrade(p.id, openExternal)}>
-                  <CreditCard size={16} /> {formatPrice(p, lang)}
-                </Button>
+                {(() => {
+                  // The server decides the price (a running welcome offer is applied there); this only shows it.
+                  const deal = s.promo.status?.offer?.plans.find((x) => x.planId === p.id);
+                  return (
+                    <Button variant="primary" busy={s.busy} disabled={!s.email} onClick={() => void access.upgrade(p.id, openExternal)}>
+                      <CreditCard size={16} /> {deal ? <><s style={{ opacity: 0.7 }}>{formatMinor(deal.listPriceMinor, deal.currency, lang)}</s>&nbsp;{formatMinor(deal.finalPriceMinor, deal.currency, lang)}</> : formatPrice(p, lang)}
+                    </Button>
+                  );
+                })()}
               </div>
             ))}
             {!s.email && s.plans.length > 0 ? <p className="small muted">{t("acc.signInToBuy")}</p> : null}

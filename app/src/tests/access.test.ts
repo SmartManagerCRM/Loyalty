@@ -206,3 +206,94 @@ describe("access runtime (trial, sign-in by e-mail code, Dodo checkout, restore)
     expect(decideAccess(p, NOW0 + 8 * DAY, null).granted).toBe(false);
   });
 });
+
+// ------------------------------------------------------------------------------------------------ welcome offer (centralized promotions engine)
+const adminPost = (w, path, body) => w.req("POST", "/admin/api" + path, { admin: true, body });
+
+async function welcomeOffer(w) {
+  const r = await adminPost(w, "/promotions", { name: "Welcome Offer", type: "percentage", percent: 20, durationHours: 72, trigger: "trial_activation", eligibility: "new", products: [{ productId: PRODUCT }] });
+  const { id } = await r.json();
+  await adminPost(w, `/promotions/${id}/action`, { action: "activate" });
+  return id;
+}
+
+describe("welcome offer in the Loyalty app", () => {
+  it("never starts before the business is ready; starts once at activation (server clock); survives reinstall; does not touch the trial", async () => {
+    const { w, rt, keys, kv } = await setup();
+    await welcomeOffer(w); w.now += 1000;
+    await rt.start(); await rt.sync(true);
+    await rt.requestCode("owner@shop.example");
+    w.now += 61_000;
+    await rt.verifyCode("owner@shop.example", w.mails.at(-1).code, { marketingOptIn: false, language: "fr" });
+    expect(rt.state.email).toBe("owner@shop.example");
+    expect(rt.state.promo.status).toBeNull();                 // verified e-mail alone: no countdown
+    expect(w.db.raw.prepare("SELECT COUNT(*) AS n FROM promotion_entitlements").get().n).toBe(0);
+    await rt.businessReady();                                  // setup finished -> the offer starts now
+    const st = rt.state.promo.status!;
+    expect(st.firstActivation).toBe(true);
+    expect(st.offer!.percent).toBe(20); expect(st.offer!.expiresAtMs - st.offer!.activatedAtMs).toBe(72 * 3_600_000);
+    expect(st.offer!.plans.find((p) => p.planId === "loyalty-lifetime")).toMatchObject({ listPriceMinor: 29900, discountMinor: 5980, finalPriceMinor: 23920 });
+    expect(rt.state.promo.showWelcome).toBe(true);
+    expect(rt.state.decision.state).toBe("trial");            // the 7-day trial is unchanged
+    const t0 = st.offer!.activatedAtMs;
+    // dismissing the pop-up keeps the offer; it is not shown again for the same offer
+    await rt.dismissWelcome();
+    expect(rt.state.promo.showWelcome).toBe(false); expect(rt.state.promo.status!.offer).not.toBeNull();
+    // countdown comes from the monotonic clock, not the phone date
+    expect(Math.round(rt.remainingMs() / 3_600_000)).toBe(72);
+    // reinstall on a new device storage with the same account: same countdown, one offer in total
+    w.now += 24 * 3_600_000;
+    const kv2 = createMemoryKV();
+    const api2 = new AccessApi("https://act.test", PRODUCT, keys, fetchVia(w), 5000);
+    const rt2 = new AccessRuntime(api2, kv2, keys, PRODUCT, "1.1.0", "android", () => w.now, 7, 10);
+    await rt2.start(); await rt2.sync(true);
+    await rt2.requestCode("owner@shop.example"); w.now += 61_000;
+    await rt2.verifyCode("owner@shop.example", w.mails.at(-1).code);
+    await rt2.businessReady();
+    expect(rt2.state.promo.status!.offer!.expiresAtMs).toBe(t0 + 72 * 3_600_000);
+    expect(w.db.raw.prepare("SELECT COUNT(*) AS n FROM promotion_entitlements").get().n).toBe(1);
+    rt.stop(); rt2.stop(); void kv;
+  });
+
+  it("checkout applies the server-computed discount to the Dodo checkout; failure does not consume the offer; payment of the right amount redeems it", async () => {
+    const { w, rt } = await setup();
+    await welcomeOffer(w); w.now += 1000;
+    await rt.start(); await rt.sync(true);
+    await rt.requestCode("buyer@shop.example"); w.now += 61_000;
+    await rt.verifyCode("buyer@shop.example", w.mails.at(-1).code);
+    await rt.businessReady();
+    let opened = "";
+    await rt.upgrade("loyalty-lifetime", (u) => { opened = u; });
+    expect(opened).toMatch(/^https:\/\/checkout\.dodopayments\.com\//);
+    const sent = w.checkouts.at(-1);
+    expect(sent.discount_codes).toHaveLength(1);
+    expect(w.discounts.at(-1)).toMatchObject({ type: "percentage", amount: 2000, usage_limit: 1, restricted_to: ["pdt_ll"] });
+    const ref = rt.state.pendingPayment!;
+    expect(w.db.raw.prepare("SELECT expected_minor AS e, list_price_minor AS l FROM payments WHERE id = ?").get(ref)).toEqual({ e: 23920, l: 29900 });
+    expect(w.db.raw.prepare("SELECT status FROM promotion_entitlements").get().status).toBe("active"); // creating a checkout consumes nothing
+    // a verified payment of the discounted amount redeems the offer and activates the license
+    w.dodo.payments["pay_loy_1"] = { status: "succeeded", metadata: { payment_ref: ref }, subscription_id: null, total_amount: 23920, currency: "USD" };
+    const ev = await w.signWebhook({ type: "payment.succeeded", data: { payment_id: "pay_loy_1", metadata: { payment_ref: ref } } });
+    const res = await w.req("POST", "/v1/webhooks/dodo", { raw: ev.raw, headers: ev.headers });
+    expect((await res.json()).outcome).toBe("entitlement_created");
+    expect(w.db.raw.prepare("SELECT status FROM promotion_entitlements").get().status).toBe("redeemed");
+    await rt.sync(true);
+    expect(rt.state.entitlement!.type).toBe("lifetime");
+    expect(rt.state.promo.status!.offer).toBeNull();           // the banner goes away after the purchase
+    rt.stop();
+  });
+
+  it("customers without an offer (existing accounts) get no banner, and checkout stays at the regular price", async () => {
+    const { w, rt } = await setup();
+    await rt.start(); await rt.sync(true);
+    await rt.requestCode("old@shop.example"); w.now += 61_000;
+    await rt.verifyCode("old@shop.example", w.mails.at(-1).code);   // account created BEFORE the promotion exists
+    w.now += 60_000;                                                 // time passes, then the promotion is created
+    await welcomeOffer(w); w.now += 1000;
+    await rt.businessReady();
+    expect(rt.state.promo.status!.offer).toBeNull();
+    await rt.upgrade("loyalty-lifetime", () => undefined);
+    expect(w.checkouts.at(-1).discount_codes).toBeUndefined();
+    rt.stop();
+  });
+});
